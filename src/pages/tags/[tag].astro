@@ -1,0 +1,46 @@
+---
+import BaseLayout from "../../layouts/BaseLayout.astro";
+import PostList from "../../components/PostList.astro";
+import { getCollection } from "astro:content";
+import { getTagDescription, tagToSlug } from "../../utils/tags";
+import { sortPosts, type Post } from "../../utils/posts";
+import { withBase } from "../../utils/url";
+import { SITE_TITLE } from "../../consts";
+
+export async function getStaticPaths() {
+  const posts = await getCollection("posts");
+  const tagMap = new Map<string, Post[]>();
+  for (const post of posts) {
+    for (const tag of post.data.tags) {
+      const list = tagMap.get(tag) ?? [];
+      list.push(post);
+      tagMap.set(tag, list);
+    }
+  }
+  return [...tagMap.entries()].map(([tag, tagPosts]) => ({
+    params: { tag: tagToSlug(tag) },
+    props: { tag, posts: sortPosts(tagPosts) },
+  }));
+}
+
+const { tag, posts } = Astro.props as { tag: string; posts: Post[] };
+---
+<BaseLayout title={`${tag} 标签文章 | ${SITE_TITLE}`} description={getTagDescription(tag)} active="tags">
+  <main class="page">
+    <a class="tag-back" href={withBase("/tags/")}><span aria-hidden="true">←</span> 返回全部标签</a>
+    <header class="page-head">
+      <div class="page-eyebrow">
+        <span class="eyebrow-dot" aria-hidden="true"></span>
+        TAG · 标签
+      </div>
+      <h1>#{tag}</h1>
+      <p class="page-desc">{getTagDescription(tag)}</p>
+      <div class="page-meta">
+        <span>共 {posts.length} 篇文章</span>
+      </div>
+    </header>
+    <div class="archive">
+      <PostList posts={posts} />
+    </div>
+  </main>
+</BaseLayout>

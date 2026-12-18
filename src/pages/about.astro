@@ -1,0 +1,143 @@
+---
+import BaseLayout from "../layouts/BaseLayout.astro";
+import { withBase } from "../utils/url";
+import { SITE_AUTHOR, SITE_TITLE } from "../consts";
+
+const interests = ["前端开发", "后端架构", "云计算", "DevOps", "开源项目", "技术写作"];
+const hobbies = ["摄影", "阅读", "旅行", "咖啡", "音乐", "健身"];
+const skills = [
+  { name: "JavaScript/TypeScript", group: "前端", level: 95 },
+  { name: "React/Next.js", group: "前端", level: 90 },
+  { name: "Vue.js", group: "前端", level: 85 },
+  { name: "Node.js", group: "后端", level: 88 },
+  { name: "Python", group: "后端", level: 80 },
+  { name: "PostgreSQL/MongoDB", group: "数据库", level: 85 },
+  { name: "Docker/Kubernetes", group: "DevOps", level: 75 },
+  { name: "AWS/云服务", group: "云计算", level: 82 },
+];
+const tools = [
+  "VS Code",
+  "Git",
+  "Docker",
+  "JavaScript",
+  "ApiFox",
+  "Vue 全家桶",
+  "Webpack",
+  "Vite",
+  "React",
+  "Next.js",
+  "Node.js",
+  "Nestjs",
+  "PostgreSQL",
+  "MongoDB",
+  "Redis",
+  "Nginx",
+];
+const workflows = ["敏捷开发 & Scrum", "测试驱动开发 (TDD)", "持续集成/持续部署 (CI/CD)", "代码审查 & 结对编程"];
+const aboutDescription =
+  "关于朝阳：全栈开发工程师 & 代码农夫，5 年+ 开发经验，专注全栈开发、Web 技术、云原生与 DevOps，记录技术教程、开发心得与学习笔记。";
+---
+<BaseLayout title={`关于朝阳 | 码农札记与个人简介 | ${SITE_TITLE}`} description={aboutDescription} active="about">
+  <main class="about-page">
+    <header class="page-head">
+      <div class="page-eyebrow">
+        <span class="eyebrow-dot" aria-hidden="true"></span>
+        ABOUT · 朝阳
+      </div>
+      <h1>关于朝阳</h1>
+      <p class="page-desc">全栈开发工程师 &amp; 代码农夫，记录技术教程、开发心得与学习笔记。</p>
+    </header>
+
+    <div class="about-hero">
+      <span class="about-mark about-avatar">
+        <img src={withBase(SITE_AUTHOR.avatar)} alt={`${SITE_AUTHOR.name} 的头像`} width="58" height="58" />
+      </span>
+      <div>
+        <h2 class="about-hero-title">朝阳</h2>
+        <p class="about-hero-sub">全栈开发工程师 &amp; 代码农夫</p>
+        <ul class="about-meta">
+          <li>北京，中国</li>
+          <li>5年+ 开发经验</li>
+          <li>咖啡爱好者</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="about-body">
+      <h2>关于我</h2>
+      <p>
+        你好！我是朝阳，一名热爱技术的全栈开发工程师。我在软件开发领域已经耕耘了 5 年多，专注于现代 Web
+        技术栈，包括 React、Node.js、TypeScript 等。我喜欢将自己称为“代码农夫”，因为我相信编程就像种田一样，需要耐心、细心和持续的努力才能收获丰硕的成果。
+      </p>
+      <p>
+        我的技术之路始于大学时期对计算机科学的浓厚兴趣。毕业后，我加入了一家初创公司，从前端开发做起，逐渐扩展到后端和全栈开发。在这个过程中，我不仅积累了丰富的技术经验，也培养了解决复杂问题的能力和团队协作精神。
+      </p>
+      <p>
+        除了编程，我还热爱阅读技术书籍、参与开源项目，以及在技术社区分享我的经验和见解。我相信知识的分享能够推动整个技术社区的进步，这也是我创建这个博客的初衷。在这里，我会分享我的“代码农夫笔记”，记录我在开发过程中的思考、学习和成长。
+      </p>
+
+      <h2>兴趣与价值观</h2>
+      <div class="about-interest-grid">
+        <div class="about-note">
+          <h2>技术兴趣</h2>
+          <ul class="about-chips">
+            {interests.map((item) => <li>{item}</li>)}
+          </ul>
+        </div>
+        <div class="about-note">
+          <h2>个人爱好</h2>
+          <ul class="about-chips">
+            {hobbies.map((item) => <li>{item}</li>)}
+          </ul>
+        </div>
+      </div>
+
+      <h2>我的座右铭</h2>
+      <blockquote class="about-quote">
+        代码如诗，架构如画。用心编写每一行代码，用爱构建每一个系统。
+      </blockquote>
+
+      <h2>技术技能</h2>
+      <ul class="skill-list">
+        {skills.map((skill) => (
+          <li class="skill-item">
+            <div class="skill-head">
+              <span class="skill-name">{skill.name}</span>
+              <span class="skill-group">{skill.group}</span>
+              <span class="skill-level">{skill.level}%</span>
+            </div>
+            <div class="skill-bar" role="presentation">
+              <span class="skill-fill" style={`width:${skill.level}%`}></span>
+            </div>
+          </li>
+        ))}
+      </ul>
+
+      <h2>开发工具</h2>
+      <ul class="about-chips">
+        {tools.map((tool) => <li>{tool}</li>)}
+      </ul>
+
+      <h2>工作流程</h2>
+      <ul class="about-chips">
+        {workflows.map((item) => <li>{item}</li>)}
+      </ul>
+
+      <div class="about-note">
+        <h2>联系我</h2>
+        <p>欢迎与我交流技术话题、工作机会或任何有趣的想法。我很乐意与同行开发者分享经验，也期待学习新的知识和观点。</p>
+        <p>
+          邮箱：<a class="about-inline-link" href={`mailto:${SITE_AUTHOR.email}`}>{SITE_AUTHOR.email}</a>
+          <br />
+          GitHub：<a class="about-inline-link" href={SITE_AUTHOR.github} target="_blank" rel="noreferrer">Sunrisies</a>
+        </p>
+      </div>
+
+      <div class="about-links" aria-label="联系方式">
+        <a class="about-link" href={`mailto:${SITE_AUTHOR.email}`}>Email</a>
+        <a class="about-link" href={SITE_AUTHOR.github} target="_blank" rel="noreferrer">GitHub</a>
+        <a class="about-link" href={withBase("/rss.xml")}>RSS</a>
+      </div>
+    </div>
+  </main>
+</BaseLayout>

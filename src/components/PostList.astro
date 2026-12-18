@@ -1,0 +1,26 @@
+---
+import type { Post } from "../utils/posts";
+import { getPostPath, getReadingTime } from "../utils/posts";
+import { formatShortDate } from "../utils/date";
+import { withBase } from "../utils/url";
+
+interface Props {
+  posts: Post[];
+}
+
+const { posts } = Astro.props;
+---
+<ul class="post-list">
+  {posts.map((post) => (
+    <li>
+      <a class="post-row" href={withBase(getPostPath(post))}>
+        <h3 class="post-title">{post.data.title}</h3>
+        <p class="post-meta">
+          <time datetime={post.data.pubDate.toISOString()}>{formatShortDate(post.data.pubDate)}</time>
+          <span aria-hidden="true">·</span>
+          <span>{getReadingTime(post)} 分钟</span>
+        </p>
+      </a>
+    </li>
+  ))}
+</ul>

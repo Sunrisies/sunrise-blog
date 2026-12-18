@@ -1,0 +1,56 @@
+---
+import BaseLayout from "../../layouts/BaseLayout.astro";
+import { getCollection } from "astro:content";
+import { getTagDescription, tagToSlug } from "../../utils/tags";
+import { withBase } from "../../utils/url";
+import { SITE_TITLE } from "../../consts";
+
+const posts = await getCollection("posts");
+const tagCounts = new Map<string, number>();
+for (const post of posts) {
+  for (const tag of post.data.tags) {
+    tagCounts.set(tag, (tagCounts.get(tag) ?? 0) + 1);
+  }
+}
+const tags = [...tagCounts.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+---
+<BaseLayout title={`标签云 | ${SITE_TITLE}`} description="按主题浏览朝阳的码农札记写过的内容。" active="tags">
+  <main class="tags-page">
+    <header class="page-head">
+      <div class="page-eyebrow">
+        <span class="eyebrow-dot" aria-hidden="true"></span>
+        INDEX · TAGS
+      </div>
+      <h1>标签云</h1>
+      <p class="page-desc">按主题浏览写过的内容，找到感兴趣的方向。</p>
+      <div class="page-meta">
+        <span>共 {tags.length} 个标签</span>
+        <span class="meta-sep" aria-hidden="true">/</span>
+        <span>持续整理中</span>
+      </div>
+    </header>
+
+    <div class="tag-cloud" aria-label="标签云">
+      {tags.map(([tag, count]) => (
+        <a class="tag-cloud-item" href={withBase(`/tags/${tagToSlug(tag)}/`)}>
+          {tag} <span class="tag-cloud-count">{count}</span>
+        </a>
+      ))}
+    </div>
+
+    <ul class="tag-list">
+      {tags.map(([tag, count]) => (
+        <li>
+          <a class="tag-row" id={`tag-${tagToSlug(tag)}`} href={withBase(`/tags/${tagToSlug(tag)}/`)}>
+            <span class="tag-row-main">
+              <span class="tag-hash" aria-hidden="true">#</span>
+              <span class="tag-row-name">{tag}</span>
+              <span class="tag-row-desc">{getTagDescription(tag)}</span>
+            </span>
+            <span class="tag-row-count">{count} 篇</span>
+          </a>
+        </li>
+      ))}
+    </ul>
+  </main>
+</BaseLayout>

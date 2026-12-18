@@ -1,0 +1,106 @@
+---
+import BaseLayout from "../layouts/BaseLayout.astro";
+import PostList from "../components/PostList.astro";
+import { getCollection } from "astro:content";
+import { sortPosts } from "../utils/posts";
+import { getTagDescription, tagToSlug } from "../utils/tags";
+import { withBase } from "../utils/url";
+import { SITE_AUTHOR, SITE_DESCRIPTION, SITE_TAGLINE, SITE_TITLE, SITE_URL } from "../consts";
+
+const siteUrl = (Astro.site ?? new URL(SITE_URL)).href.replace(/\/$/, "");
+const homeJsonLd = [
+  {
+    "@context": "https://schema.org",
+    "@type": "WebSite",
+    name: SITE_TITLE,
+    url: siteUrl,
+    description: SITE_DESCRIPTION,
+    inLanguage: "zh-CN",
+    publisher: {
+      "@type": "Person",
+      name: SITE_AUTHOR.name,
+      url: siteUrl,
+    },
+  },
+  {
+    "@context": "https://schema.org",
+    "@type": "Person",
+    name: SITE_AUTHOR.name,
+    url: siteUrl,
+    email: `mailto:${SITE_AUTHOR.email}`,
+    jobTitle: SITE_AUTHOR.role,
+    sameAs: [SITE_AUTHOR.github],
+  },
+];
+
+const allPosts = sortPosts(await getCollection("posts"));
+const recentPosts = allPosts.slice(0, 3);
+const tagCounts = new Map<string, number>();
+for (const post of allPosts) {
+  for (const tag of post.data.tags) {
+    tagCounts.set(tag, (tagCounts.get(tag) ?? 0) + 1);
+  }
+}
+const homeTags = [...tagCounts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 6);
+const years = new Set(allPosts.map((post) => post.data.pubDate.getUTCFullYear()));
+---
+<BaseLayout title={`${SITE_TITLE} | ${SITE_TAGLINE}`} description={SITE_DESCRIPTION} active="home" jsonLd={homeJsonLd}>
+  <main class="home-page">
+    <section class="home-hero">
+      <div class="page-eyebrow">
+        <span class="eyebrow-dot" aria-hidden="true"></span>
+        PERSONAL BLOG · {SITE_TITLE}
+      </div>
+      <h1 class="home-title">代码如诗，<br />架构如画<span class="accent">。</span></h1>
+      <p class="home-intro">
+        用心编写每一行代码，用爱构建每一个系统。这里专注于全栈开发、Web 技术、云原生与 DevOps，分享实用的编程技巧、项目经验和技术见解。
+      </p>
+      <div class="home-actions">
+        <a class="home-button primary" href={withBase("/posts/")}>浏览全部文章 <span aria-hidden="true">→</span></a>
+        <a class="home-button" href={withBase("/about/")}>关于我</a>
+      </div>
+      <div class="home-stats">
+        <span>{allPosts.length} 篇文章</span>
+        <span>{years.size} 个年份</span>
+        <span>持续更新</span>
+      </div>
+    </section>
+
+    <section class="home-section">
+      <div class="home-section-head">
+        <h2>最近文章</h2>
+        <a href={withBase("/posts/")}>查看全部 →</a>
+      </div>
+      <PostList posts={recentPosts} />
+    </section>
+
+    <section class="home-section">
+      <div class="home-section-head">
+        <h2>按主题浏览</h2>
+        <a href={withBase("/tags/")}>全部标签 →</a>
+      </div>
+      <div class="home-tags">
+        {homeTags.map(([tag, count]) => (
+          <a class="tag-cloud-item" href={withBase(`/tags/${tagToSlug(tag)}/`)} title={getTagDescription(tag)}>
+            {tag} <span class="tag-cloud-count">{count}</span>
+          </a>
+        ))}
+      </div>
+    </section>
+
+    <section class="home-about">
+      <div class="about-mark" aria-hidden="true">
+        <svg viewBox="0 0 32 32" fill="none">
+          <path d="M8.5 20.5a7.5 7.5 0 0 1 15 0" fill="currentColor" />
+          <path d="M4 24.5h24" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" />
+          <path d="M16 4v3M6.6 8.2l2.1 2.1M25.4 8.2l-2.1 2.1" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" />
+        </svg>
+      </div>
+      <div class="home-about-main">
+        <h2>你好，我是朝阳</h2>
+        <p>全栈开发工程师 &amp; 代码农夫，5 年+ 开发经验。这里记录我在开发过程中的思考、学习和成长。</p>
+      </div>
+      <a class="about-link" href={withBase("/about/")}>了解更多</a>
+    </section>
+  </main>
+</BaseLayout>

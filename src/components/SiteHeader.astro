@@ -1,0 +1,56 @@
+---
+import { withBase } from "../utils/url";
+
+interface Props {
+  active?: "home" | "posts" | "tags" | "about";
+}
+
+const { active } = Astro.props;
+const links = [
+  { key: "home", href: "/", label: "首页" },
+  { key: "posts", href: "/posts/", label: "文章" },
+  { key: "tags", href: "/tags/", label: "标签" },
+  { key: "about", href: "/about/", label: "关于" },
+] as const;
+---
+<header class="site-header">
+  <div class="header-inner">
+    <a class="brand" href={withBase("/")} aria-label="返回首页">
+      <svg class="brand-mark" viewBox="0 0 32 32" fill="none" aria-hidden="true">
+        <path d="M8.5 20.5a7.5 7.5 0 0 1 15 0" fill="currentColor" />
+        <path d="M4 24.5h24" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" />
+        <path d="M16 4v3M6.6 8.2l2.1 2.1M25.4 8.2l-2.1 2.1" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" />
+      </svg>
+      <span class="brand-name">朝阳的码农札记</span>
+    </a>
+
+    <nav class="site-nav" aria-label="主导航">
+      {links.map((link) => (
+        <a
+          class={link.key === active ? "nav-link is-active" : "nav-link"}
+          href={withBase(link.href)}
+          aria-current={link.key === active ? "page" : undefined}
+        >
+          {link.label}
+        </a>
+      ))}
+      <span class="nav-divider" aria-hidden="true"></span>
+      <a class="icon-link" href={withBase("/rss.xml")} aria-label="RSS 订阅" title="RSS">
+        <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+          <circle cx="5" cy="19" r="2"></circle>
+          <path d="M4 4a1 1 0 0 0 0 2 14 14 0 0 1 14 14 1 1 0 0 0 2 0A16 16 0 0 0 4 4z"></path>
+          <path d="M4 11a1 1 0 0 0 0 2 7 7 0 0 1 7 7 1 1 0 0 0 2 0 9 9 0 0 0-9-9z"></path>
+        </svg>
+      </a>
+      <button class="icon-link theme-toggle" type="button" aria-label="切换深浅色" title="切换深浅色">
+        <svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
+          <circle cx="12" cy="12" r="4"></circle>
+          <path d="M12 2v2.5M12 19.5V22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M2 12h2.5M19.5 12H22M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"></path>
+        </svg>
+        <svg class="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M20.5 14.2A8.5 8.5 0 0 1 9.8 3.5a8.5 8.5 0 1 0 10.7 10.7Z"></path>
+        </svg>
+      </button>
+    </nav>
+  </div>
+</header>
