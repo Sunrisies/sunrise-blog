@@ -1,0 +1,281 @@
+---
+import BaseLayout from "../layouts/BaseLayout.astro";
+import { getCollection } from "astro:content";
+import { getPostPath, getReadingTime, sortPosts } from "../utils/posts";
+import { withBase } from "../utils/url";
+import { SITE_TITLE } from "../consts";
+
+const allPosts = sortPosts(await getCollection("posts"));
+const dayKey = (date: Date) => date.toISOString().slice(0, 10);
+const dayCounts = new Map<string, number>();
+for (const post of allPosts) {
+  const key = dayKey(post.data.pubDate);
+  dayCounts.set(key, (dayCounts.get(key) ?? 0) + 1);
+}
+
+// 以最新文章日期为终点，展示最近 52 周的热力图
+const latestDate = allPosts[0]?.data.pubDate ?? new Date();
+const end = new Date(Date.UTC(latestDate.getUTCFullYear(), latestDate.getUTCMonth(), latestDate.getUTCDate()));
+const start = new Date(end);
+start.setUTCDate(start.getUTCDate() - 364);
+const lead = (start.getUTCDay() + 6) % 7; // 周一为第一行
+const cells: Array<{ date: string; count: number; level: number } | null> = [];
+for (let i = 0; i < lead; i++) cells.push(null);
+const cursor = new Date(start);
+while (cursor <= end) {
+  const key = dayKey(cursor);
+  const count = dayCounts.get(key) ?? 0;
+  const level = count === 0 ? 0 : count === 1 ? 1 : count === 2 ? 2 : count <= 4 ? 3 : 4;
+  cells.push({ date: key, count, level });
+  cursor.setUTCDate(cursor.getUTCDate() + 1);
+}
+const weeks = Math.ceil(cells.length / 7);
+
+const byYear = new Map<number, typeof allPosts>();
+for (const post of allPosts) {
+  const year = post.data.pubDate.getUTCFullYear();
+  if (!byYear.has(year)) byYear.set(year, []);
+  byYear.get(year)!.push(post);
+}
+const years = [...byYear.keys()].sort((a, b) => b - a);
+const pad = (n: number) => String(n).padStart(2, "0");
+---
+<BaseLayout title={`时光轴 | ${SITE_TITLE}`} description="按时间线浏览朝阳的码农札记的全部文章与更新记录。" active="timeline">
+  <main class="page timeline-page">
+    <header class="page-head">
+      <div class="page-eyebrow">
+        <span class="eyebrow-dot" aria-hidden="true"></span>
+        TIMELINE · 时光轴
+      </div>
+      <h1>时光轴</h1>
+      <p class="page-desc">记录每一次落笔的时间，按年份回看写下的文章。</p>
+      <div class="page-meta">
+        <span>共 {allPosts.length} 篇文章</span>
+        <span class="meta-sep" aria-hidden="true">/</span>
+        <span>{years.length} 个年份</span>
+      </div>
+    </header>
+
+    <section class="heatmap-section" aria-label="更新热力图">
+      <div class="heatmap-head">
+        <h2>更新热力图</h2>
+        <span class="heatmap-range">{start.toISOString().slice(0, 10)} ~ {end.toISOString().slice(0, 10)}</span>
+      </div>
+      <div class="heatmap-scroll">
+        <div class="heatmap" style={`--weeks:${weeks}`}>
+          {cells.map((cell) =>
+            cell ? (
+              <span
+                class={`heatmap-cell level-${cell.level}`}
+                title={`${cell.date} · ${cell.count} 篇`}
+                aria-label={`${cell.date}，${cell.count} 篇`}
+              ></span>
+            ) : (
+              <span class="heatmap-cell is-empty" aria-hidden="true"></span>
+            )
+          )}
+        </div>
+      </div>
+      <div class="heatmap-legend" aria-hidden="true">
+        <span>少</span>
+        {[0, 1, 2, 3, 4].map((level) => <span class={`heatmap-cell level-${level}`}></span>)}
+        <span>多</span>
+      </div>
+    </section>
+
+    {years.map((year) => (
+      <section class="timeline-year" aria-labelledby={`timeline-year-${year}`}>
+        <div class="year-head">
+          <h2 id={`timeline-year-${year}`}>{year}</h2>
+          <span class="year-count">{byYear.get(year)?.length ?? 0} 篇</span>
+        </div>
+        <ol class="timeline-list">
+          {(byYear.get(year) ?? []).map((post) => (
+            <li class="timeline-item">
+              <time class="timeline-date" datetime={post.data.pubDate.toISOString()}>
+                <span class="tl-month">{post.data.pubDate.getUTCMonth() + 1} 月</span>
+                <span class="tl-day">{pad(post.data.pubDate.getUTCDate())} 日</span>
+              </time>
+              <a class="timeline-link" href={withBase(getPostPath(post))}>
+                <span class="timeline-title">{post.data.title}</span>
+                <span class="timeline-meta">{post.data.category} · 约 {getReadingTime(post)} 分钟</span>
+              </a>
+            </li>
+          ))}
+        </ol>
+      </section>
+    ))}
+  </main>
+</BaseLayout>
+
+<style>
+  .heatmap-section {
+    margin-bottom: 46px;
+    padding: 18px 20px;
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    background: var(--bg-soft);
+  }
+
+  .heatmap-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 14px;
+  }
+
+  .heatmap-head h2 {
+    margin: 0;
+    color: var(--text-strong);
+    font-size: 14px;
+    font-weight: 500;
+  }
+
+  .heatmap-range {
+    color: var(--faint);
+    font-size: 11.5px;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .heatmap-scroll {
+    overflow-x: auto;
+    padding-bottom: 4px;
+  }
+
+  .heatmap {
+    display: grid;
+    grid-auto-flow: column;
+    grid-template-rows: repeat(7, 11px);
+    gap: 3px;
+    width: max-content;
+  }
+
+  .heatmap-cell {
+    display: block;
+    width: 11px;
+    height: 11px;
+    border-radius: 3px;
+    background: var(--line);
+  }
+
+  .heatmap-cell.level-0 {
+    background: color-mix(in srgb, var(--line) 70%, transparent);
+  }
+
+  .heatmap-cell.level-1 {
+    background: color-mix(in srgb, var(--accent) 28%, var(--bg));
+  }
+
+  .heatmap-cell.level-2 {
+    background: color-mix(in srgb, var(--accent) 50%, var(--bg));
+  }
+
+  .heatmap-cell.level-3 {
+    background: color-mix(in srgb, var(--accent) 75%, var(--bg));
+  }
+
+  .heatmap-cell.level-4 {
+    background: var(--accent);
+  }
+
+  .heatmap-cell.is-empty {
+    background: transparent;
+  }
+
+  .heatmap-legend {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 4px;
+    margin-top: 10px;
+    color: var(--faint);
+    font-size: 11px;
+  }
+
+  .timeline-list {
+    list-style: none;
+    margin: 8px 0 0;
+    padding: 0 0 0 14px;
+    border-left: 1px solid var(--line);
+  }
+
+  .timeline-item {
+    position: relative;
+    display: flex;
+    align-items: baseline;
+    gap: 18px;
+    padding: 12px 0 12px 14px;
+    border-bottom: 1px solid var(--line);
+  }
+
+  .timeline-item::before {
+    content: "";
+    position: absolute;
+    left: -4px;
+    top: 20px;
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--accent);
+    box-shadow: 0 0 0 3px var(--bg);
+  }
+
+  .timeline-date {
+    flex: none;
+    width: 62px;
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+    color: var(--muted);
+    font-size: 12px;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .tl-month {
+    color: var(--faint);
+    font-size: 11px;
+  }
+
+  .tl-day {
+    color: var(--text);
+    font-size: 13px;
+  }
+
+  .timeline-link {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    min-width: 0;
+  }
+
+  .timeline-title {
+    color: var(--text-strong);
+    font-size: 15px;
+    line-height: 1.5;
+    transition: color 0.18s ease;
+  }
+
+  .timeline-link:hover .timeline-title {
+    color: var(--accent);
+  }
+
+  .timeline-meta {
+    color: var(--faint);
+    font-size: 11.5px;
+  }
+
+  @media (max-width: 640px) {
+    .timeline-item {
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .timeline-date {
+      flex-direction: row;
+      align-items: baseline;
+      gap: 6px;
+      width: auto;
+    }
+  }
+</style>

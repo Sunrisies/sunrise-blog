@@ -1,0 +1,86 @@
+---
+import BaseLayout from "../layouts/BaseLayout.astro";
+import PostList from "../components/PostList.astro";
+import { getCollection } from "astro:content";
+import { sortPosts, type Post } from "../utils/posts";
+import { SITE_DESCRIPTION, SITE_TITLE } from "../consts";
+
+const allPosts = sortPosts(await getCollection("posts"));
+const groups = new Map<number, Map<number, Post[]>>();
+for (const post of allPosts) {
+  const year = post.data.pubDate.getUTCFullYear();
+  const month = post.data.pubDate.getUTCMonth() + 1;
+  if (!groups.has(year)) groups.set(year, new Map());
+  const months = groups.get(year)!;
+  if (!months.has(month)) months.set(month, []);
+  months.get(month)!.push(post);
+}
+const years = [...groups.keys()].sort((a, b) => b - a);
+---
+<BaseLayout title={`文章归档 | ${SITE_TITLE}`} description={SITE_DESCRIPTION} active="archives">
+  <main class="page">
+    <header class="page-head">
+      <div class="page-eyebrow">
+        <span class="eyebrow-dot" aria-hidden="true"></span>
+        ARCHIVE · 归档
+      </div>
+      <h1>文章归档</h1>
+      <p class="page-desc">按年份与月份整理的全部文章。</p>
+      <div class="page-meta">
+        <span>共 {allPosts.length} 篇文章</span>
+        <span class="meta-sep" aria-hidden="true">/</span>
+        <span>{years.length} 个年份</span>
+      </div>
+    </header>
+
+    <div class="archive" aria-label="文章归档">
+      {years.map((year) => {
+        const months = groups.get(year)!;
+        const monthList = [...months.keys()].sort((a, b) => b - a);
+        const yearCount = monthList.reduce((sum, m) => sum + (months.get(m)?.length ?? 0), 0);
+        return (
+          <section class="year-group" aria-labelledby={`year-${year}`}>
+            <div class="year-head">
+              <h2 id={`year-${year}`}>{year}</h2>
+              <span class="year-count">{yearCount} 篇</span>
+            </div>
+            {monthList.map((month) => (
+              <div class="month-group">
+                <h3 class="month-head">
+                  <span>{month} 月</span>
+                  <span class="month-count">{months.get(month)?.length ?? 0} 篇</span>
+                </h3>
+                <PostList posts={months.get(month) ?? []} />
+              </div>
+            ))}
+          </section>
+        );
+      })}
+    </div>
+  </main>
+</BaseLayout>
+
+<style>
+  .month-group {
+    margin-top: 6px;
+  }
+
+  .month-head {
+    display: flex;
+    align-items: baseline;
+    gap: 10px;
+    margin: 22px 0 4px;
+    padding-left: 12px;
+    border-left: 2px solid var(--accent-soft);
+    color: var(--text-strong);
+    font-size: 14px;
+    font-weight: 500;
+  }
+
+  .month-count {
+    color: var(--faint);
+    font-size: 11.5px;
+    font-weight: 400;
+    font-variant-numeric: tabular-nums;
+  }
+</style>

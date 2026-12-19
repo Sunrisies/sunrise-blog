@@ -2,14 +2,17 @@
 import { withBase } from "../utils/url";
 
 interface Props {
-  active?: "home" | "posts" | "tags" | "about";
+  active?: string;
 }
 
 const { active } = Astro.props;
 const links = [
   { key: "home", href: "/", label: "首页" },
   { key: "posts", href: "/posts/", label: "文章" },
-  { key: "tags", href: "/tags/", label: "标签" },
+  { key: "archives", href: "/archives/", label: "归档" },
+  { key: "timeline", href: "/timeline/", label: "时光轴" },
+  { key: "navigation", href: "/navigationBar/", label: "导航" },
+  { key: "clipboard", href: "/clipboard/", label: "临时文件箱" },
   { key: "about", href: "/about/", label: "关于" },
 ] as const;
 ---
@@ -25,32 +28,46 @@ const links = [
     </a>
 
     <nav class="site-nav" aria-label="主导航">
-      {links.map((link) => (
-        <a
-          class={link.key === active ? "nav-link is-active" : "nav-link"}
-          href={withBase(link.href)}
-          aria-current={link.key === active ? "page" : undefined}
-        >
-          {link.label}
+      <div class="nav-menu" id="site-nav-menu">
+        {links.map((link) => (
+          <a
+            class={link.key === active ? "nav-link is-active" : "nav-link"}
+            href={withBase(link.href)}
+            aria-current={link.key === active ? "page" : undefined}
+          >
+            {link.label}
+          </a>
+        ))}
+      </div>
+      <div class="nav-actions">
+        <a class="icon-link" href={withBase("/search/")} aria-label="搜索文章" title="搜索文章">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="11" cy="11" r="6.5"></circle>
+            <path d="m16 16 4.5 4.5"></path>
+          </svg>
         </a>
-      ))}
-      <span class="nav-divider" aria-hidden="true"></span>
-      <a class="icon-link" href={withBase("/rss.xml")} aria-label="RSS 订阅" title="RSS">
-        <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-          <circle cx="5" cy="19" r="2"></circle>
-          <path d="M4 4a1 1 0 0 0 0 2 14 14 0 0 1 14 14 1 1 0 0 0 2 0A16 16 0 0 0 4 4z"></path>
-          <path d="M4 11a1 1 0 0 0 0 2 7 7 0 0 1 7 7 1 1 0 0 0 2 0 9 9 0 0 0-9-9z"></path>
-        </svg>
-      </a>
-      <button class="icon-link theme-toggle" type="button" aria-label="切换深浅色" title="切换深浅色">
-        <svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
-          <circle cx="12" cy="12" r="4"></circle>
-          <path d="M12 2v2.5M12 19.5V22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M2 12h2.5M19.5 12H22M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"></path>
-        </svg>
-        <svg class="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <path d="M20.5 14.2A8.5 8.5 0 0 1 9.8 3.5a8.5 8.5 0 1 0 10.7 10.7Z"></path>
-        </svg>
-      </button>
+        <a class="icon-link nav-rss" href={withBase("/rss.xml")} aria-label="RSS 订阅" title="RSS">
+          <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+            <circle cx="5" cy="19" r="2"></circle>
+            <path d="M4 4a1 1 0 0 0 0 2 14 14 0 0 1 14 14 1 1 0 0 0 2 0A16 16 0 0 0 4 4z"></path>
+            <path d="M4 11a1 1 0 0 0 0 2 7 7 0 0 1 7 7 1 1 0 0 0 2 0 9 9 0 0 0-9-9z"></path>
+          </svg>
+        </a>
+        <button class="icon-link theme-toggle" type="button" aria-label="切换深浅色" title="切换深浅色">
+          <svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="4"></circle>
+            <path d="M12 2v2.5M12 19.5V22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M2 12h2.5M19.5 12H22M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"></path>
+          </svg>
+          <svg class="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M20.5 14.2A8.5 8.5 0 0 1 9.8 3.5a8.5 8.5 0 1 0 10.7 10.7Z"></path>
+          </svg>
+        </button>
+        <button class="icon-link nav-toggle" type="button" aria-label="打开菜单" aria-expanded="false" aria-controls="site-nav-menu">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true">
+            <path d="M4 7h16M4 12h16M4 17h16"></path>
+          </svg>
+        </button>
+      </div>
     </nav>
   </div>
 </header>

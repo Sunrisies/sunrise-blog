@@ -1,0 +1,456 @@
+---
+import BaseLayout from "../layouts/BaseLayout.astro";
+import { API_BASE, SITE_TITLE } from "../consts";
+const DROP_API = `${API_BASE}/drop`;
+---
+<BaseLayout title={`临时文件箱 | ${SITE_TITLE}`} description="临时文件箱：免登录发送文本或文本文件，生成 8 位取件码，24 小时内有效。" active="clipboard" noindex>
+  <main class="page clipboard-page">
+    <header class="page-head">
+      <div class="page-eyebrow">
+        <span class="eyebrow-dot" aria-hidden="true"></span>
+        TOOLBOX · 临时文件箱
+      </div>
+      <h1>临时文件箱</h1>
+      <p class="page-desc">免登录可发送文本或文本文件，生成 8 位取件码在另一台设备取用，内容 24 小时后自动失效。</p>
+    </header>
+
+    <section class="clip-card" aria-labelledby="clip-send-title">
+      <h2 id="clip-send-title">发送内容</h2>
+      <label class="clip-label" for="drop-text">文本内容</label>
+      <textarea id="drop-text" class="clip-textarea" rows="5" maxlength="100000" placeholder="粘贴需要在另一台设备取用的文本"></textarea>
+      <div class="clip-row clip-row-between">
+        <span id="drop-count" class="clip-hint">0 / 100000</span>
+        <div class="clip-actions">
+          <input id="drop-file" type="file" accept=".txt,.md,.markdown,.log,.json,.csv,.yaml,.yml,.xml,.html,.css,.js,.ts,.py,.rs,.sh,.toml,.ini,.conf,.sql,text/*,application/json" hidden />
+          <button id="drop-file-btn" class="clip-btn" type="button">选择文本文件</button>
+          <button id="drop-send-text" class="clip-btn clip-btn-primary" type="button">生成取件码</button>
+        </div>
+      </div>
+      <p class="clip-hint">文本文件最大 10 MB；取件码同时也是下载凭证，请只分享给需要接收的人。</p>
+    </section>
+
+    <section class="clip-card" aria-labelledby="clip-pickup-title">
+      <h2 id="clip-pickup-title">取件下载</h2>
+      <div class="clip-pickup">
+        <input id="drop-pickup-code" class="clip-input" inputmode="numeric" maxlength="8" placeholder="输入 8 位取件码" aria-label="取件码" />
+        <button id="drop-pickup-btn" class="clip-btn clip-btn-primary" type="button">取件下载</button>
+      </div>
+    </section>
+
+    <p id="drop-status" class="clip-status" role="status" aria-live="polite"></p>
+
+    <section id="drop-items-section" class="clip-card" aria-labelledby="clip-items-title" hidden>
+      <div class="clip-row clip-row-between">
+        <h2 id="clip-items-title">本设备最近创建</h2>
+        <button id="drop-clear" class="clip-btn clip-btn-ghost" type="button">清空列表</button>
+      </div>
+      <div id="drop-items" class="clip-items"></div>
+    </section>
+  </main>
+
+  <script is:inline define:vars={{ DROP_API }}>
+    (() => {
+      const STORAGE = "sunrise-drop-items-v1";
+      const textEl = document.getElementById("drop-text");
+      const countEl = document.getElementById("drop-count");
+      const sendBtn = document.getElementById("drop-send-text");
+      const fileInput = document.getElementById("drop-file");
+      const fileBtn = document.getElementById("drop-file-btn");
+      const pickupInput = document.getElementById("drop-pickup-code");
+      const pickupBtn = document.getElementById("drop-pickup-btn");
+      const statusEl = document.getElementById("drop-status");
+      const itemsSection = document.getElementById("drop-items-section");
+      const itemsEl = document.getElementById("drop-items");
+      const clearBtn = document.getElementById("drop-clear");
+      if (!textEl || !sendBtn || !pickupInput || !pickupBtn || !statusEl || !itemsSection || !itemsEl) return;
+      let busy = false;
+
+      const setStatus = (message, isError) => {
+        statusEl.textContent = message || "";
+        statusEl.classList.toggle("is-error", Boolean(isError));
+      };
+      const escapeHtml = (v) => String(v).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+      const prettySize = (bytes) => (!bytes ? "0 B" : bytes < 1024 ? `${bytes} B` : bytes < 1024 * 1024 ? `${(bytes / 1024).toFixed(1)} KB` : `${(bytes / 1024 / 1024).toFixed(1)} MB`);
+      const shellName = (value) => String(value).replace(/["\\$`]/g, "_");
+      const downloadUrl = (item) => `${DROP_API}/${encodeURIComponent(item.code)}`;
+      const formatExpiry = (value) => new Date(value).toLocaleString("zh-CN", { timeZone: "Asia/Shanghai", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hour12: false });
+      const readItems = () => {
+        try {
+          return JSON.parse(localStorage.getItem(STORAGE) || "[]").filter((item) => !item.expiresAt || Date.parse(item.expiresAt) > Date.now());
+        } catch {
+          return [];
+        }
+      };
+      const saveItems = (items) => {
+        try {
+          localStorage.setItem(STORAGE, JSON.stringify(items.slice(0, 20)));
+        } catch {
+          /* ignore */
+        }
+      };
+      let items = readItems();
+
+      const copyText = async (value) => {
+        if (navigator.clipboard && window.isSecureContext) {
+          try {
+            await navigator.clipboard.writeText(value);
+            return;
+          } catch {
+            /* fallback */
+          }
+        }
+        const ta = document.createElement("textarea");
+        ta.value = value;
+        ta.style.position = "fixed";
+        ta.style.opacity = "0";
+        document.body.appendChild(ta);
+        ta.select();
+        const exec = Reflect.get(document, "execCommand");
+        const ok = typeof exec === "function" ? exec.call(document, "copy") : false;
+        ta.remove();
+        if (!ok) throw new Error("copy failed");
+      };
+
+      const renderItems = () => {
+        itemsSection.hidden = items.length === 0;
+        itemsEl.innerHTML = items
+          .map((item) => {
+            const url = downloadUrl(item);
+            const name = escapeHtml(item.name || "未命名");
+            return `<div class="clip-item">
+              <div class="clip-item-head">
+                <div class="clip-item-info">
+                  <p class="clip-item-name">${name}</p>
+                  <p class="clip-item-meta">${escapeHtml(item.kind || "text")} · ${prettySize(item.size)} · 有效至 ${escapeHtml(formatExpiry(item.expiresAt))}</p>
+                </div>
+                <a class="clip-btn clip-btn-small" href="${url}" target="_blank" rel="noopener">下载</a>
+              </div>
+              <div class="clip-item-code"><code>${escapeHtml(item.code)}</code><button class="clip-btn clip-btn-small" type="button" data-copy-link="${escapeHtml(url)}">复制取件链接</button></div>
+              <div class="clip-item-curl">
+                <code>curl -L &quot;${escapeHtml(url)}&quot; -o &quot;${escapeHtml(shellName(item.name || "file"))}&quot;</code>
+                <button class="clip-btn clip-btn-small clip-btn-ghost" type="button" data-copy-curl="${escapeHtml(`curl -L "${url}" -o "${shellName(item.name || "file")}"`)}">复制命令</button>
+              </div>
+            </div>`;
+          })
+          .join("");
+      };
+
+      const persist = (item) => {
+        items = [item, ...items.filter((existing) => existing.id !== item.id)].slice(0, 20);
+        saveItems(items);
+        renderItems();
+      };
+
+      const addItem = (raw) => {
+        const item = raw && raw.data ? raw.data : raw;
+        if (!item || !item.code) throw new Error("bad response");
+        persist(item);
+      };
+
+      textEl.addEventListener("input", () => {
+        if (countEl) countEl.textContent = `${textEl.value.length} / 100000`;
+      });
+
+      sendBtn.addEventListener("click", async () => {
+        const content = textEl.value.trim();
+        if (!content || busy) return;
+        busy = true;
+        setStatus("正在生成取件码…");
+        try {
+          const res = await fetch(`${DROP_API}/text`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ content }),
+          });
+          const json = await res.json();
+          if (!res.ok || (json && json.code && json.code !== 200)) throw new Error("failed");
+          addItem(json);
+          textEl.value = "";
+          if (countEl) countEl.textContent = "0 / 100000";
+          setStatus("取件码已生成，可在下方复制链接或命令。");
+        } catch {
+          setStatus("发送失败，请稍后重试。", true);
+        } finally {
+          busy = false;
+        }
+      });
+
+      fileBtn?.addEventListener("click", () => fileInput?.click());
+      fileInput?.addEventListener("change", async () => {
+        const file = fileInput.files && fileInput.files[0];
+        if (!file || busy) return;
+        const isText = /^(text\/|application\/(json|xml|javascript|yaml|toml|x-www-form-urlencoded))/.test(file.type) || /\.(txt|md|markdown|log|json|csv|ya?ml|xml|html|css|js|ts|py|rs|sh|toml|ini|conf|sql)$/i.test(file.name);
+        if (!isText) {
+          setStatus("免登录仅支持文本文件。", true);
+          fileInput.value = "";
+          return;
+        }
+        if (file.size > 10 * 1024 * 1024) {
+          setStatus("文本文件不能超过 10 MB。", true);
+          fileInput.value = "";
+          return;
+        }
+        busy = true;
+        setStatus("正在上传文件…");
+        try {
+          const form = new FormData();
+          form.append("file", file);
+          const res = await fetch(`${DROP_API}/file`, { method: "POST", body: form });
+          const json = await res.json();
+          if (!res.ok || (json && json.code && json.code !== 200)) throw new Error("failed");
+          addItem(json);
+          setStatus("文件已上传，取件码已生成。");
+        } catch {
+          setStatus("上传失败，请稍后重试。", true);
+        } finally {
+          busy = false;
+          fileInput.value = "";
+        }
+      });
+
+      pickupBtn.addEventListener("click", () => {
+        const code = pickupInput.value.trim();
+        if (!/^\d{8}$/.test(code)) {
+          setStatus("请输入 8 位数字取件码。", true);
+          return;
+        }
+        window.location.assign(downloadUrl({ code }));
+      });
+      pickupInput.addEventListener("keydown", (event) => {
+        if (event.key === "Enter") pickupBtn.click();
+      });
+
+      clearBtn?.addEventListener("click", () => {
+        items = [];
+        saveItems(items);
+        renderItems();
+        setStatus("本机记录已清除。");
+      });
+
+      itemsEl.addEventListener("click", async (event) => {
+        const target = event.target instanceof Element ? event.target : null;
+        const linkBtn = target?.closest("[data-copy-link]");
+        const curlBtn = target?.closest("[data-copy-curl]");
+        try {
+          if (linkBtn) {
+            await copyText(linkBtn.getAttribute("data-copy-link") || "");
+            setStatus("取件链接已复制。");
+          } else if (curlBtn) {
+            await copyText(curlBtn.getAttribute("data-copy-curl") || "");
+            setStatus("下载命令已复制。");
+          }
+        } catch {
+          setStatus("复制失败，请手动复制。", true);
+        }
+      });
+
+      renderItems();
+    })();
+  </script>
+</BaseLayout>
+
+<style>
+  .clip-card {
+    margin-bottom: 18px;
+    padding: 18px 20px;
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    background: var(--bg-soft);
+  }
+
+  .clip-card h2 {
+    margin: 0 0 12px;
+    color: var(--text-strong);
+    font-size: 15px;
+    font-weight: 500;
+  }
+
+  .clip-label {
+    display: block;
+    margin-bottom: 6px;
+    color: var(--muted);
+    font-size: 12px;
+  }
+
+  .clip-textarea,
+  .clip-input {
+    width: 100%;
+    padding: 10px 12px;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    background: var(--bg);
+    color: var(--text);
+    font: inherit;
+    font-size: 13.5px;
+    line-height: 1.7;
+  }
+
+  .clip-textarea {
+    resize: vertical;
+    min-height: 120px;
+  }
+
+  .clip-textarea:focus,
+  .clip-input:focus {
+    outline: none;
+    border-color: var(--accent);
+  }
+
+  .clip-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-top: 10px;
+  }
+
+  .clip-row-between {
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .clip-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .clip-hint {
+    margin: 8px 0 0;
+    color: var(--faint);
+    font-size: 11.5px;
+  }
+
+  .clip-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    padding: 7px 14px;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    background: var(--bg);
+    color: var(--text);
+    font: inherit;
+    font-size: 12.5px;
+    cursor: pointer;
+    transition: color 0.18s ease, border-color 0.18s ease, background 0.18s ease;
+  }
+
+  .clip-btn:hover {
+    color: var(--accent);
+    border-color: var(--accent);
+    background: var(--accent-soft);
+  }
+
+  .clip-btn-primary {
+    border-color: var(--accent);
+    background: var(--accent);
+    color: #fff;
+  }
+
+  .clip-btn-primary:hover {
+    color: #fff;
+    background: var(--accent);
+    opacity: 0.9;
+  }
+
+  .clip-btn-small {
+    padding: 4px 10px;
+    font-size: 11.5px;
+  }
+
+  .clip-btn-ghost {
+    border-color: transparent;
+    background: transparent;
+    color: var(--muted);
+  }
+
+  .clip-pickup {
+    display: flex;
+    gap: 10px;
+  }
+
+  .clip-pickup .clip-input {
+    flex: 1;
+    min-width: 0;
+    border-radius: 999px;
+  }
+
+  .clip-status {
+    min-height: 20px;
+    margin: 0 0 14px;
+    color: var(--accent);
+    font-size: 12.5px;
+  }
+
+  .clip-status.is-error {
+    color: #c0392b;
+  }
+
+  .clip-items {
+    display: grid;
+    gap: 12px;
+  }
+
+  .clip-items :global(.clip-item) {
+    padding: 14px;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    background: var(--bg);
+  }
+
+  .clip-items :global(.clip-item-head) {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+  }
+
+  .clip-items :global(.clip-item-name) {
+    margin: 0;
+    color: var(--text-strong);
+    font-size: 13.5px;
+    font-weight: 500;
+    word-break: break-all;
+  }
+
+  .clip-items :global(.clip-item-meta) {
+    margin: 4px 0 0;
+    color: var(--faint);
+    font-size: 11.5px;
+  }
+
+  .clip-items :global(.clip-item-code) {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    margin-top: 10px;
+  }
+
+  .clip-items :global(.clip-item-code code) {
+    padding: 4px 10px;
+    border-radius: 6px;
+    background: var(--bg-soft);
+    color: var(--text-strong);
+    font-family: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
+    font-size: 12px;
+    letter-spacing: 0.12em;
+  }
+
+  .clip-items :global(.clip-item-curl) {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-top: 8px;
+  }
+
+  .clip-items :global(.clip-item-curl code) {
+    color: var(--muted);
+    font-family: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
+    font-size: 11px;
+    word-break: break-all;
+  }
+</style>

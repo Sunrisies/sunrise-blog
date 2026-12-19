@@ -3,10 +3,10 @@ import BaseLayout from "../../layouts/BaseLayout.astro";
 import { getCollection, render } from "astro:content";
 import type { Post } from "../../utils/posts";
 import { getPostPath, getReadingTime, sortPosts } from "../../utils/posts";
-import { formatLongDate } from "../../utils/date";
+import { formatLongDate, formatShortDate } from "../../utils/date";
 import { tagToSlug } from "../../utils/tags";
 import { withBase } from "../../utils/url";
-import { SITE_AUTHOR, SITE_OG_IMAGE, SITE_TITLE, SITE_URL } from "../../consts";
+import { API_BASE, SITE_AUTHOR, SITE_OG_IMAGE, SITE_TITLE, SITE_URL } from "../../consts";
 
 export async function getStaticPaths() {
   const posts = await getCollection("posts");
@@ -23,6 +23,17 @@ const allPosts = sortPosts(await getCollection("posts"));
 const currentIndex = allPosts.findIndex((item) => item.id === post.id);
 const newer = currentIndex > 0 ? allPosts[currentIndex - 1] : undefined;
 const older = currentIndex >= 0 ? allPosts[currentIndex + 1] : undefined;
+const relatedPosts = allPosts
+  .filter((item) => item.id !== post.id)
+  .map((item) => {
+    const sharedTags = item.data.tags.filter((tag) => post.data.tags.includes(tag)).length;
+    const sameCategory = item.data.category === post.data.category ? 1 : 0;
+    return { item, score: sharedTags * 3 + sameCategory };
+  })
+  .filter((entry) => entry.score > 0)
+  .sort((a, b) => b.score - a.score || b.item.data.pubDate.getTime() - a.item.data.pubDate.getTime())
+  .slice(0, 4)
+  .map((entry) => entry.item);
 
 const siteUrl = (Astro.site ?? new URL(SITE_URL)).href.replace(/\/$/, "");
 const pageUrl = new URL(Astro.url.pathname, siteUrl).href;
@@ -100,7 +111,7 @@ const postJsonLd = [
   jsonLd={postJsonLd}
 >
   <div class="reading-progress" aria-hidden="true"></div>
-  <main class="post-page">
+  <main class="post-page" data-post-uuid={post.id}>
     <div class="post-layout">
       <article class="post-main">
         <a class="back-link" href={withBase("/posts/")}>
@@ -122,6 +133,7 @@ const postJsonLd = [
                 <span>更新于 {formatLongDate(post.data.updatedDate)}</span>
               </>
             )}
+            <span class="article-views" data-article-views hidden></span>
           </div>
           <h1 class="article-title">{post.data.title}</h1>
           <p class="article-summary">{post.data.description}</p>
@@ -145,9 +157,53 @@ const postJsonLd = [
           )}
         </header>
 
+        {toc.length > 0 && (
+          <details class="toc-mobile">
+            <summary>文章目录</summary>
+            <ul class="toc-list">
+              {toc.map((heading) => (
+                <li><a href={`#${heading.slug}`}>{heading.text}</a></li>
+              ))}
+            </ul>
+          </details>
+        )}
+
         <div class="prose">
           <Content />
         </div>
+
+        {relatedPosts.length > 0 && (
+          <section class="related-posts" aria-labelledby="related-title">
+            <h2 id="related-title">相关文章</h2>
+            <div class="related-grid">
+              {relatedPosts.map((item) => (
+                <a class="related-card" href={withBase(getPostPath(item))}>
+                  <span class="related-card-title">{item.data.title}</span>
+                  <span class="related-card-desc">{item.data.description}</span>
+                  <span class="related-card-meta">{formatShortDate(item.data.pubDate)} · 约 {getReadingTime(item)} 分钟</span>
+                </a>
+              ))}
+            </div>
+          </section>
+        )}
+
+        <section class="article-feedback" aria-label="读者反馈" data-post-uuid={post.id} data-api-base={API_BASE}>
+          <h2>这篇文章对你有帮助吗？</h2>
+          <div class="feedback-actions">
+            <button class="feedback-btn" type="button" data-feedback="helpful">有帮助</button>
+            <button class="feedback-btn" type="button" data-feedback="not_helpful">需要改进</button>
+            <button class="feedback-btn" type="button" data-feedback="message" aria-expanded="false" aria-controls="feedback-form">留下建议</button>
+          </div>
+          <form id="feedback-form" class="feedback-form" hidden>
+            <label class="sr-only" for="feedback-message">反馈内容</label>
+            <textarea id="feedback-message" name="message" rows="3" maxlength="2000" placeholder="告诉我哪里还可以改进"></textarea>
+            <div class="feedback-form-actions">
+              <span class="feedback-status" role="status" aria-live="polite"></span>
+              <button class="feedback-submit" type="submit">提交反馈</button>
+            </div>
+          </form>
+          <span class="feedback-status feedback-status-outside" role="status" aria-live="polite"></span>
+        </section>
 
         {(newer || older) && (
           <nav class="post-footer-nav" aria-label="相邻文章">
@@ -246,6 +302,112 @@ const postJsonLd = [
       await renderMermaid();
       document.querySelector(".theme-toggle")?.addEventListener("click", () => {
         window.setTimeout(() => void renderMermaid(), 0);
+      });
+    }
+  </script>
+
+  <script>
+    const API = "https://api.sunrise1024.top/api/v1";
+    const pageMain = document.querySelector<HTMLElement>("[data-post-uuid]");
+    const articleUuid = pageMain?.getAttribute("data-post-uuid") ?? "";
+
+    if (articleUuid) {
+      const viewsEl = document.querySelector<HTMLElement>("[data-article-views]");
+      const loadViews = () => {
+        fetch(`${API}/posts/${encodeURIComponent(articleUuid)}`)
+          .then((res) => res.json())
+          .then((json) => {
+            const data = json?.data;
+            if (!data || !viewsEl) return;
+            const total = Number(data.views || 0) + Number(data.csdn_views || 0);
+            if (!Number.isFinite(total)) return;
+            viewsEl.textContent = `${total} 次观看`;
+            viewsEl.hidden = false;
+          })
+          .catch(() => {});
+      };
+      const viewKey = `sunrise-viewed:${articleUuid}`;
+      let alreadyViewed = false;
+      try {
+        alreadyViewed = sessionStorage.getItem(viewKey) === "1";
+      } catch {
+        alreadyViewed = false;
+      }
+      if (alreadyViewed) {
+        loadViews();
+      } else {
+        fetch(`${API}/posts/${encodeURIComponent(articleUuid)}/view`, { method: "POST" })
+          .then(() => {
+            try {
+              sessionStorage.setItem(viewKey, "1");
+            } catch {
+              /* ignore */
+            }
+          })
+          .catch(() => {})
+          .finally(loadViews);
+      }
+    }
+
+    const feedbackEl = document.querySelector<HTMLElement>(".article-feedback");
+    if (feedbackEl) {
+      const feedbackUuid = feedbackEl.getAttribute("data-post-uuid") || "";
+      const feedbackApi = feedbackEl.getAttribute("data-api-base") || API;
+      const form = feedbackEl.querySelector<HTMLFormElement>(".feedback-form");
+      const messageInput = feedbackEl.querySelector<HTMLTextAreaElement>("#feedback-message");
+      const statusEls = feedbackEl.querySelectorAll<HTMLElement>(".feedback-status");
+      const messageToggle = feedbackEl.querySelector<HTMLButtonElement>('[data-feedback="message"]');
+      const buttons = feedbackEl.querySelectorAll<HTMLButtonElement>("[data-feedback]");
+      const setStatus = (text: string, isError = false) => {
+        statusEls.forEach((el) => {
+          el.textContent = text;
+          el.classList.toggle("is-error", isError);
+        });
+      };
+      let sending = false;
+      const submitFeedback = async (kind: string, message?: string) => {
+        if (!feedbackUuid || sending) return;
+        sending = true;
+        setStatus("提交中…");
+        try {
+          const res = await fetch(`${feedbackApi}/feedback`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ kind, post_uuid: feedbackUuid, ...(message ? { message } : {}) }),
+          });
+          const json = await res.json().catch(() => null);
+          if (!res.ok || (json && json.code && json.code !== 200)) throw new Error("feedback failed");
+          setStatus("感谢你的反馈");
+          if (form) form.hidden = true;
+          if (messageInput) messageInput.value = "";
+          messageToggle?.setAttribute("aria-expanded", "false");
+        } catch {
+          setStatus("提交失败，请稍后重试", true);
+        } finally {
+          sending = false;
+        }
+      };
+      buttons.forEach((button) => {
+        if (button.dataset.feedback === "message") {
+          button.addEventListener("click", () => {
+            if (!form) return;
+            const open = form.hidden;
+            form.hidden = !open;
+            button.setAttribute("aria-expanded", open ? "true" : "false");
+            if (open) messageInput?.focus();
+          });
+          return;
+        }
+        button.addEventListener("click", () => void submitFeedback(button.dataset.feedback || "helpful"));
+      });
+      form?.addEventListener("submit", (event) => {
+        event.preventDefault();
+        const message = messageInput?.value.trim() || "";
+        if (!message) {
+          setStatus("请先填写反馈内容", true);
+          return;
+        }
+        void submitFeedback("message", message);
       });
     }
   </script>

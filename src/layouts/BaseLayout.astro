@@ -5,6 +5,7 @@ import SiteFooter from "../components/SiteFooter.astro";
 import BackToTop from "../components/BackToTop.astro";
 import { withBase } from "../utils/url";
 import {
+  BUILD_TIME,
   SITE_AUTHOR,
   SITE_DESCRIPTION,
   SITE_FAVICON,
@@ -17,13 +18,14 @@ import {
 interface Props {
   title: string;
   description?: string;
-  active?: "home" | "posts" | "tags" | "about";
+  active?: "home" | "posts" | "tags" | "about" | "archives" | "timeline" | "navigation" | "clipboard" | "search";
   type?: "website" | "article";
   image?: string;
   publishedTime?: Date;
   modifiedTime?: Date;
   keywords?: string[];
   jsonLd?: Record<string, unknown>[];
+  noindex?: boolean;
 }
 
 const {
@@ -36,6 +38,7 @@ const {
   modifiedTime,
   keywords = [],
   jsonLd = [],
+  noindex = false,
 } = Astro.props;
 
 const site = Astro.site ?? new URL(SITE_URL);
@@ -64,6 +67,7 @@ const structuredData = JSON.stringify([organization, ...jsonLd]).replace(/</g, "
     <meta name="description" content={description} />
     <meta name="keywords" content={allKeywords.join(",")} />
     <meta name="author" content={SITE_AUTHOR.name} />
+    {noindex && <meta name="robots" content="noindex, follow" />}
     <link rel="canonical" href={canonical} />
     <title>{title}</title>
 
@@ -111,6 +115,6 @@ const structuredData = JSON.stringify([organization, ...jsonLd]).replace(/</g, "
     <slot />
     <SiteFooter />
     <BackToTop />
-    <script is:inline src={withBase("/blog.js")}></script>
+    <script is:inline src={withBase(`/blog.js?v=${BUILD_TIME.getTime()}`)}></script>
   </body>
 </html>

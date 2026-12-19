@@ -1,0 +1,304 @@
+---
+import fs from "node:fs";
+import path from "node:path";
+import BaseLayout from "../layouts/BaseLayout.astro";
+import { SITE_TITLE } from "../consts";
+
+interface NavItem {
+  id: number;
+  name: string;
+  url: string;
+  description: string;
+  categoryId: number;
+  icon?: string;
+}
+
+const data = JSON.parse(
+  fs.readFileSync(path.join(process.cwd(), "src/data/navigationBar.json"), "utf8")
+) as NavItem[];
+
+const categoryMap: Record<number, string> = {
+  3: "工具软件",
+  4: "开发框架",
+  6: "AI工具",
+  7: "运营工具",
+  10: "其他",
+};
+
+const grouped = new Map<number, NavItem[]>();
+for (const item of data) {
+  if (!grouped.has(item.categoryId)) grouped.set(item.categoryId, []);
+  grouped.get(item.categoryId)!.push(item);
+}
+const categories = [...grouped.entries()]
+  .map(([id, items]) => ({
+    id,
+    name: categoryMap[id] ?? `分类 ${id}`,
+    items: items.sort((a, b) => a.name.localeCompare(b.name, "zh-CN") || a.id - b.id),
+  }))
+  .sort((a, b) => b.items.length - a.items.length || a.id - b.id);
+---
+<BaseLayout title={`导航中心 | ${SITE_TITLE}`} description="朝阳整理的工具、开发框架、AI 工具等优质站点导航。" active="navigation">
+  <main class="page nav-page">
+    <header class="page-head">
+      <div class="page-eyebrow">
+        <span class="eyebrow-dot" aria-hidden="true"></span>
+        NAVIGATION · 导航
+      </div>
+      <h1>导航中心</h1>
+      <p class="page-desc">发现优质工具，提升工作效率。</p>
+      <div class="page-meta">
+        <span>共 {data.length} 个站点</span>
+        <span class="meta-sep" aria-hidden="true">/</span>
+        <span>{categories.length} 个分类</span>
+      </div>
+    </header>
+
+    <div class="nav-toolbar">
+      <input id="nav-search" class="nav-search" type="search" placeholder="搜索站点名称或描述…" aria-label="搜索导航站点" autocomplete="off" />
+      <span id="nav-search-status" class="nav-search-status" role="status" aria-live="polite"></span>
+    </div>
+
+    <div class="nav-layout">
+      <aside class="nav-sidebar" aria-label="导航分类">
+        {categories.map((category) => (
+          <a class="nav-cat-link" href={`#nav-cat-${category.id}`}>{category.name}</a>
+        ))}
+      </aside>
+
+      <div class="nav-main">
+        {categories.map((category) => (
+          <section class="nav-category" id={`nav-cat-${category.id}`} data-nav-category aria-labelledby={`nav-cat-title-${category.id}`}>
+            <h2 class="nav-category-title" id={`nav-cat-title-${category.id}`}>
+              {category.name}
+              <span>{category.items.length}</span>
+            </h2>
+            <div class="nav-grid">
+              {category.items.map((item) => (
+                <a
+                  class="nav-card"
+                  href={item.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  data-nav-item
+                  data-search={`${item.name} ${item.description}`.toLowerCase()}
+                >
+                  <span class="nav-card-avatar" aria-hidden="true">{item.name.trim().slice(0, 1).toUpperCase()}</span>
+                  <span class="nav-card-body">
+                    <span class="nav-card-name">{item.name}</span>
+                    <span class="nav-card-desc">{item.description}</span>
+                  </span>
+                </a>
+              ))}
+            </div>
+          </section>
+        ))}
+        <p id="nav-empty" class="nav-empty" hidden>没有找到匹配的站点，换个关键词试试。</p>
+      </div>
+    </div>
+  </main>
+
+  <script is:inline>
+    (() => {
+      const input = document.getElementById("nav-search");
+      const statusEl = document.getElementById("nav-search-status");
+      const emptyEl = document.getElementById("nav-empty");
+      if (!input) return;
+      const items = Array.from(document.querySelectorAll("[data-nav-item]"));
+      const sections = Array.from(document.querySelectorAll("[data-nav-category]"));
+      const filter = () => {
+        const q = input.value.trim().toLowerCase();
+        const terms = q.split(/\s+/).filter(Boolean);
+        let visibleCount = 0;
+        for (const item of items) {
+          const haystack = item.getAttribute("data-search") || "";
+          const show = terms.every((term) => haystack.includes(term));
+          item.hidden = !show;
+          if (show) visibleCount++;
+        }
+        let visibleSections = 0;
+        for (const section of sections) {
+          const hasVisible = Array.from(section.querySelectorAll("[data-nav-item]")).some((el) => !el.hidden);
+          section.hidden = !hasVisible;
+          if (hasVisible) visibleSections++;
+        }
+        if (statusEl) statusEl.textContent = q ? `找到 ${visibleCount} 个站点` : "";
+        if (emptyEl) emptyEl.hidden = !q || visibleSections > 0;
+      };
+      input.addEventListener("input", filter);
+    })();
+  </script>
+</BaseLayout>
+
+<style>
+  .nav-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 26px;
+  }
+
+  .nav-search {
+    flex: 1;
+    min-width: 220px;
+    padding: 10px 14px;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    background: var(--bg);
+    color: var(--text);
+    font: inherit;
+    font-size: 14px;
+  }
+
+  .nav-search:focus {
+    outline: none;
+    border-color: var(--accent);
+  }
+
+  .nav-search-status {
+    color: var(--faint);
+    font-size: 12px;
+  }
+
+  .nav-layout {
+    display: grid;
+    grid-template-columns: 136px minmax(0, 1fr);
+    gap: 28px;
+    align-items: start;
+  }
+
+  .nav-sidebar {
+    position: sticky;
+    top: 96px;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  .nav-cat-link {
+    padding: 6px 10px;
+    border-radius: 8px;
+    color: var(--muted);
+    font-size: 12.5px;
+    transition: color 0.18s ease, background 0.18s ease;
+  }
+
+  .nav-cat-link:hover {
+    color: var(--text-strong);
+    background: var(--hover-bg);
+  }
+
+  .nav-category + .nav-category {
+    margin-top: 34px;
+  }
+
+  .nav-category-title {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+    margin: 0 0 12px;
+    padding-bottom: 8px;
+    border-bottom: 1px solid var(--line);
+    color: var(--text-strong);
+    font-size: 17px;
+    font-weight: 500;
+  }
+
+  .nav-category-title span {
+    color: var(--faint);
+    font-size: 11.5px;
+    font-weight: 400;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .nav-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+    gap: 10px;
+  }
+
+  .nav-card {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    padding: 12px;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    background: var(--bg);
+    transition: border-color 0.18s ease, background 0.18s ease, transform 0.18s ease;
+  }
+
+  .nav-card:hover {
+    border-color: var(--accent);
+    background: var(--hover-bg);
+    transform: translateY(-1px);
+  }
+
+  .nav-card-avatar {
+    flex: none;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 30px;
+    height: 30px;
+    border-radius: 9px;
+    background: var(--accent-soft);
+    color: var(--accent);
+    font-size: 13px;
+    font-weight: 600;
+  }
+
+  .nav-card-body {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    min-width: 0;
+  }
+
+  .nav-card-name {
+    color: var(--text-strong);
+    font-size: 13.5px;
+    font-weight: 500;
+  }
+
+  .nav-card-desc {
+    color: var(--muted);
+    font-size: 11.5px;
+    line-height: 1.6;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+
+  .nav-empty {
+    margin: 30px 0;
+    padding: 30px;
+    border: 1px dashed var(--line);
+    border-radius: 14px;
+    text-align: center;
+    color: var(--muted);
+    font-size: 13px;
+  }
+
+  @media (max-width: 760px) {
+    .nav-layout {
+      display: block;
+    }
+
+    .nav-sidebar {
+      position: static;
+      flex-direction: row;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-bottom: 20px;
+    }
+
+    .nav-cat-link {
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      padding: 4px 10px;
+    }
+  }
+</style>

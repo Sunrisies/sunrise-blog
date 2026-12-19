@@ -24,8 +24,13 @@ pnpm preview
 ## 页面
 
 - `/` 首页
-- `/posts/` 文章列表（按年份归档）
-- `/posts/<slug>/` 文章详情
+- `/posts/` 文章列表（每页 12 篇，分页为 `/posts/page/<n>/`）
+- `/posts/<slug>/` 文章详情（目录、相关文章、反馈、浏览量、代码复制、图片预览）
+- `/archives/` 按年 / 月归档
+- `/timeline/` 时光轴与更新热力图
+- `/search/` 站内搜索（静态索引）
+- `/navigationBar/` 导航中心
+- `/clipboard/` 临时文件箱
 - `/tags/` 标签页
 - `/tags/<tag>/` 标签筛选页
 - `/about/` 关于页

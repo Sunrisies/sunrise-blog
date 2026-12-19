@@ -2,6 +2,28 @@
   const root = document.documentElement;
   root.classList.add("js");
 
+  const copyText = async (text) => {
+    if (navigator.clipboard && window.isSecureContext) {
+      try {
+        await navigator.clipboard.writeText(text);
+        return;
+      } catch {
+        // 剪切板 API 被拒时走下面的回退
+      }
+    }
+    const textarea = document.createElement("textarea");
+    textarea.value = text;
+    textarea.setAttribute("readonly", "");
+    textarea.style.position = "fixed";
+    textarea.style.opacity = "0";
+    document.body.appendChild(textarea);
+    textarea.select();
+    const execCommand = Reflect.get(document, "execCommand");
+    const ok = typeof execCommand === "function" ? execCommand.call(document, "copy") : false;
+    textarea.remove();
+    if (!ok) throw new Error("copy failed");
+  };
+
   const themeToggle = document.querySelector(".theme-toggle");
   const applyTheme = (nextTheme) => {
     root.dataset.theme = nextTheme;
@@ -103,6 +125,127 @@
     backToTop.addEventListener("click", () => {
       const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
       window.scrollTo({ top: 0, behavior: reduce ? "auto" : "smooth" });
+    });
+  }
+
+  document.querySelectorAll('.prose pre:not([data-language="mermaid"])').forEach((pre) => {
+    if (pre.parentElement?.classList.contains("code-block")) return;
+    const code = pre.querySelector("code");
+    if (!code) return;
+    const wrapper = document.createElement("div");
+    wrapper.className = "code-block";
+    pre.parentNode.insertBefore(wrapper, pre);
+    wrapper.appendChild(pre);
+    const language = pre.getAttribute("data-language");
+    if (language && language !== "plaintext" && language !== "text") {
+      const label = document.createElement("span");
+      label.className = "code-lang";
+      label.textContent = language;
+      wrapper.appendChild(label);
+    }
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "code-copy";
+    button.textContent = "复制";
+    button.setAttribute("aria-label", "复制代码");
+    wrapper.appendChild(button);
+    let resetTimer = 0;
+    button.addEventListener("click", async () => {
+      const text = (code.textContent ?? "").replace(/\s+$/, "");
+      try {
+        await copyText(text);
+        button.textContent = "已复制";
+        button.classList.add("is-copied");
+      } catch {
+        button.textContent = "复制失败";
+      }
+      window.clearTimeout(resetTimer);
+      resetTimer = window.setTimeout(() => {
+        button.textContent = "复制";
+        button.classList.remove("is-copied");
+      }, 1600);
+    });
+  });
+
+  const zoomableImages = Array.from(document.querySelectorAll(".prose img")).filter(
+    (img) => !img.closest("a")
+  );
+  if (zoomableImages.length > 0) {
+    const lightbox = document.createElement("div");
+    lightbox.className = "image-lightbox";
+    lightbox.setAttribute("role", "dialog");
+    lightbox.setAttribute("aria-modal", "true");
+    lightbox.setAttribute("aria-label", "图片预览");
+    const closeLightboxButton = document.createElement("button");
+    closeLightboxButton.type = "button";
+    closeLightboxButton.className = "image-lightbox-close";
+    closeLightboxButton.setAttribute("aria-label", "关闭预览");
+    closeLightboxButton.textContent = "×";
+    const preview = document.createElement("img");
+    preview.alt = "";
+    lightbox.append(closeLightboxButton, preview);
+    document.body.appendChild(lightbox);
+    let lastFocus = null;
+    const closeLightbox = () => {
+      if (!lightbox.classList.contains("is-open")) return;
+      lightbox.classList.remove("is-open");
+      root.classList.remove("lightbox-open");
+      if (lastFocus && typeof lastFocus.focus === "function") lastFocus.focus();
+    };
+    const openLightbox = (img) => {
+      preview.src = img.currentSrc || img.src;
+      preview.alt = img.alt && img.alt !== "image.png" ? img.alt : "图片预览";
+      lightbox.classList.add("is-open");
+      root.classList.add("lightbox-open");
+      lastFocus = document.activeElement;
+      closeLightboxButton.focus();
+    };
+    lightbox.addEventListener("click", (event) => {
+      if (event.target === lightbox || event.target === closeLightboxButton) closeLightbox();
+    });
+    document.addEventListener("keydown", (event) => {
+      if (event.key === "Escape") closeLightbox();
+    });
+    for (const img of zoomableImages) {
+      img.classList.add("zoomable");
+      img.setAttribute("tabindex", "0");
+      img.setAttribute("role", "button");
+      img.setAttribute("aria-label", `${img.alt && img.alt !== "image.png" ? img.alt : "图片"}，点击查看大图`);
+      img.addEventListener("click", () => openLightbox(img));
+      img.addEventListener("keydown", (event) => {
+        if (event.key === "Enter" || event.key === " ") {
+          event.preventDefault();
+          openLightbox(img);
+        }
+      });
+    }
+  }
+
+  const navToggle = document.querySelector(".nav-toggle");
+  const navMenu = document.querySelector("#site-nav-menu");
+  if (navToggle && navMenu) {
+    const setMenu = (open) => {
+      navMenu.classList.toggle("is-open", open);
+      navToggle.setAttribute("aria-expanded", open ? "true" : "false");
+      navToggle.setAttribute("aria-label", open ? "关闭菜单" : "打开菜单");
+    };
+    navToggle.addEventListener("click", (event) => {
+      event.stopPropagation();
+      setMenu(!navMenu.classList.contains("is-open"));
+    });
+    document.addEventListener("click", (event) => {
+      if (!navMenu.classList.contains("is-open")) return;
+      if (navMenu.contains(event.target) || navToggle.contains(event.target)) return;
+      setMenu(false);
+    });
+    document.addEventListener("keydown", (event) => {
+      if (event.key === "Escape") setMenu(false);
+    });
+    navMenu.addEventListener("click", (event) => {
+      if (event.target.closest("a")) setMenu(false);
+    });
+    window.addEventListener("resize", () => {
+      if (window.innerWidth > 820) setMenu(false);
     });
   }
 
