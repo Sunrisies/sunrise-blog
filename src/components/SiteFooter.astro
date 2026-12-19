@@ -1,6 +1,6 @@
 ---
 import { withBase } from "../utils/url";
-import { SITE_ICP } from "../consts";
+import { BUILD_TIME, BUILD_TIME_TEXT, SITE_ICP } from "../consts";
 ---
 <footer class="site-footer">
   <div class="footer-top">
@@ -21,6 +21,8 @@ import { SITE_ICP } from "../consts";
     <span>© {new Date().getFullYear()} 朝阳的码农札记</span>
     <span class="footer-dot" aria-hidden="true">·</span>
     <span>用心创作每一篇内容</span>
+    <span class="footer-dot" aria-hidden="true">·</span>
+    <time class="footer-build" datetime={BUILD_TIME.toISOString()} title="站点最近一次打包更新时间">更新于 {BUILD_TIME_TEXT}</time>
     <span class="footer-dot" aria-hidden="true">·</span>
     <a class="footer-icp" href={SITE_ICP.url} target="_blank" rel="noreferrer">{SITE_ICP.number}</a>
   </div>

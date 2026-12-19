@@ -14,7 +14,7 @@ export const SITE_KEYWORDS = [
   "最佳实践",
 ];
 export const SITE_URL = "https://blog.sunrise1024.top";
-export const SITE_OG_IMAGE = "/blog.webp";
+export const SITE_OG_IMAGE = "/og-cover.png";
 export const SITE_FAVICON = "/favicon.ico";
 export const SITE_AUTHOR = {
   name: "朝阳",
@@ -29,3 +29,17 @@ export const SITE_ICP = {
   number: "豫ICP备2025154392号-1",
   url: "https://beian.miit.gov.cn/",
 };
+
+// 站点构建（打包）时间：每次构建时生成，用于标记站点发布时间，不是文章发布时间
+export const BUILD_TIME = new Date();
+const buildTimeParts = new Intl.DateTimeFormat("zh-CN", {
+  timeZone: "Asia/Shanghai",
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit",
+  hour: "2-digit",
+  minute: "2-digit",
+  hour12: false,
+}).formatToParts(BUILD_TIME);
+const buildTimePart = (type: string) => buildTimeParts.find((part) => part.type === type)?.value ?? "";
+export const BUILD_TIME_TEXT = `${buildTimePart("year")}-${buildTimePart("month")}-${buildTimePart("day")} ${buildTimePart("hour")}:${buildTimePart("minute")}`;

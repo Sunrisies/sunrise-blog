@@ -8,7 +8,6 @@ author: "zhuzhongqian"
 cover: "https://vip.sunrise1024.top/uploads/2025/10/13/maple-6678635.jpg"
 readingTime: 3
 ---
-# 在浏览器端使用 xml2js 遇到的报错及解决方法
 
 ## 一、引言
 在前端开发过程中，我们常常需要处理 XML 数据。`xml2js` 是一个非常流行的用于将 XML 转换为 JavaScript 对象的库。然而，当我们在浏览器端使用它时，可能会遇到一些问题。本文将介绍在浏览器端使用 `xml2js` 时遇到的报错情况以及如何通过引入 `events` 模块来解决这个问题。

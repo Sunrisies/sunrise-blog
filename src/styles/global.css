@@ -409,6 +409,14 @@ button {
   color: var(--accent);
 }
 
+.footer-build {
+  color: var(--faint);
+  font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  opacity: 0.9;
+}
+
 .footer-dot {
   opacity: 0.6;
 }
@@ -559,6 +567,7 @@ button {
   color: var(--muted);
   font-size: 16px;
   line-height: 1.75;
+  overflow-wrap: anywhere;
 }
 
 .article-author {
@@ -612,6 +621,7 @@ button {
   color: var(--text);
   font-size: 15.5px;
   line-height: 1.9;
+  overflow-wrap: anywhere;
 }
 
 .prose > *:first-child {
@@ -675,6 +685,14 @@ button {
 
 .prose blockquote p:last-child {
   margin-bottom: 0;
+}
+
+.prose img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  margin: 1.6em auto;
+  border-radius: 8px;
 }
 
 .prose :not(pre) > code {

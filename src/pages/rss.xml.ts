@@ -1,8 +1,9 @@
 import type { APIRoute } from "astro";
 import { getCollection } from "astro:content";
-import { getPostPath, getReadingTime, sortPosts } from "../utils/posts";
+import { marked } from "marked";
+import { getPostPath, sortPosts } from "../utils/posts";
 import { withBase } from "../utils/url";
-import { SITE_AUTHOR, SITE_DESCRIPTION, SITE_TAGLINE, SITE_TITLE, SITE_URL } from "../consts";
+import { SITE_AUTHOR, SITE_DESCRIPTION, SITE_OG_IMAGE, SITE_TAGLINE, SITE_TITLE, SITE_URL, BUILD_TIME } from "../consts";
 
 const escapeXml = (value: string) =>
   value
@@ -12,12 +13,21 @@ const escapeXml = (value: string) =>
     .replaceAll('"', "&quot;")
     .replaceAll("'", "&apos;");
 
+const toAbsoluteHtml = (html: string, siteUrl: string) =>
+  html
+    .replace(/(src|href)="\/(?!\/)/g, `$1="${siteUrl}/`)
+    .replaceAll("]]>", "]]]]><![CDATA[>");
+
 export const GET: APIRoute = async ({ site }) => {
   const posts = sortPosts(await getCollection("posts"));
   const siteUrl = (site?.toString() ?? SITE_URL).replace(/\/$/, "");
   const items = posts
     .map((post) => {
       const link = `${siteUrl}${withBase(getPostPath(post))}`;
+      const bodyHtml = post.body ? String(marked.parse(post.body)) : "";
+      const contentHtml =
+        toAbsoluteHtml(bodyHtml, siteUrl) ||
+        `<p>${escapeXml(post.data.description)}</p>`;
       return `    <item>
       <title>${escapeXml(post.data.title)}</title>
       <link>${link}</link>
@@ -25,7 +35,7 @@ export const GET: APIRoute = async ({ site }) => {
       <pubDate>${post.data.pubDate.toUTCString()}</pubDate>
       <description>${escapeXml(post.data.description)}</description>
       <category>${escapeXml(post.data.tags.join(", "))}</category>
-      <content:encoded><![CDATA[${post.data.description} · 约 ${getReadingTime(post)} 分钟阅读]]></content:encoded>
+      <content:encoded><![CDATA[${contentHtml}]]></content:encoded>
     </item>`;
     })
     .join("\n");
@@ -38,8 +48,9 @@ export const GET: APIRoute = async ({ site }) => {
     <description>${escapeXml(SITE_DESCRIPTION)}</description>
     <language>zh-CN</language>
     <managingEditor>${SITE_AUTHOR.email} (${SITE_AUTHOR.name})</managingEditor>
+    <lastBuildDate>${BUILD_TIME.toUTCString()}</lastBuildDate>
     <image>
-      <url>${siteUrl}${withBase("/blog.webp")}</url>
+      <url>${siteUrl}${withBase(SITE_OG_IMAGE)}</url>
       <title>${SITE_TITLE} | ${SITE_TAGLINE}</title>
       <link>${siteUrl}</link>
     </image>

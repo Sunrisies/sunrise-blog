@@ -64,7 +64,7 @@ jobs:
           SSH_OPTS=(-i "$HOME/.ssh/deploy_key" -p "$DEPLOY_PORT" -o BatchMode=yes -o StrictHostKeyChecking=yes)
 
           # 1) 先同步到临时目录，避免同步过程中线上文件不完整
-          rsync -az --delete -e "ssh ${SSH_OPTS[*]}" dist/ "${DEPLOY_USER}@${DEPLOY_HOST}:${DEPLOY_PATH}.next/"
+          rsync -azc --delete --no-owner --no-group -e "ssh ${SSH_OPTS[*]}" dist/ "${DEPLOY_USER}@${DEPLOY_HOST}:${DEPLOY_PATH}.next/"
 
           # 2) 在服务器上原子切换目录，保留上一版为 .prev
           ssh "${SSH_OPTS[@]}" "${DEPLOY_USER}@${DEPLOY_HOST}" "set -euo pipefail

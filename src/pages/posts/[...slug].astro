@@ -26,8 +26,9 @@ const older = currentIndex >= 0 ? allPosts[currentIndex + 1] : undefined;
 
 const siteUrl = (Astro.site ?? new URL(SITE_URL)).href.replace(/\/$/, "");
 const pageUrl = new URL(Astro.url.pathname, siteUrl).href;
-// 使用本地封面作为分享图；远程封面（源站默认封面图域名）若不可用则回退到站点默认图
-const localCover = post.data.cover?.startsWith("/") ? post.data.cover : undefined;
+// 使用本地栅格封面作为分享图；SVG 封面和远程封面（源站默认封面图域名）不被社交平台普遍支持，回退到站点默认图
+const localCover =
+  post.data.cover && /^\/.+\.(?:png|jpe?g|webp|gif)$/i.test(post.data.cover) ? post.data.cover : undefined;
 const postImage = new URL(localCover ?? SITE_OG_IMAGE, siteUrl).href;
 const authorName = post.data.author ?? SITE_AUTHOR.name;
 const postJsonLd = [

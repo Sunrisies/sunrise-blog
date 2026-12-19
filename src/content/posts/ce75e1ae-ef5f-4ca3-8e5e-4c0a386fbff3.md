@@ -8,7 +8,6 @@ author: "zhuzhongqian"
 cover: "https://vip.sunrise1024.top/uploads/2025/10/13/maple-6678635.jpg"
 readingTime: 8
 ---
-# Vue 3 自定义指令：实现自动滚动效果的深度解析
 
 在前端开发中，尤其是在使用 Vue 3 框架构建用户界面时，自定义指令为我们提供了一种强大且灵活的方式来扩展 HTML 元素的行为。今天，我们将深入探讨一个实用的 Vue 3 自定义指令——`v-auto-scroll`，它能够实现文本内容在固定宽度容器中的自动滚动效果，特别适用于展示较长的文本内容而空间有限的场景。
 

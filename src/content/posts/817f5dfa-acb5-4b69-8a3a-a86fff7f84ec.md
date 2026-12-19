@@ -8,12 +8,12 @@ author: "zhuzhongqian"
 cover: "https://vip.sunrise1024.top/uploads/2025/10/13/maple-6678635.jpg"
 readingTime: 7
 ---
-# 第一步安装docker
+## 第一步安装docker
 - 方案一： 通过宝塔控制面板去安装docker
 ![image.png](/images/posts/817f5dfa-acb5-4b69-8a3a-a86fff7f84ec/cc6057d8894b5ba831f87251b3d2e4d9.png)
 ![image.png](/images/posts/817f5dfa-acb5-4b69-8a3a-a86fff7f84ec/d8360ecc03edc8d5af6e0a283a3fdbe4.png)
 
-# 第二步安装jenkins
+## 第二步安装jenkins
 - 方案一：通过宝塔控制面板去安装jenkins
     - 使用命令去安装 docker pull jenkins/jenkins
     - 通过命令去启动jenkins
@@ -29,7 +29,7 @@ readingTime: 7
     ![image.png](/images/posts/817f5dfa-acb5-4b69-8a3a-a86fff7f84ec/51cc6f4b1316e6fdafdfefbeaddd692b.png)
 
 
-# 第三步配置jinkins的插件
+## 第三步配置jinkins的插件
 
 - 安装ssh跟github跟nodejs之后进行重启，直接重启docker这个服务，通过宝塔去重启
 
@@ -56,9 +56,9 @@ readingTime: 7
 
 成功解决 
 ![image.png](/images/posts/817f5dfa-acb5-4b69-8a3a-a86fff7f84ec/e3e4151d7b07c544ae8c87b9bb489d1d.png)
-# 第四步初始化项目
+## 第四步初始化项目
 使用vite去创建项目,然后在github上面新建一个仓库，上传到仓库里面
-# 第五步创建流水线
+## 第五步创建流水线
 
 ![image.png](/images/posts/817f5dfa-acb5-4b69-8a3a-a86fff7f84ec/de1535c4939e238b4c8c8803fa7a93a0.png)
 
@@ -72,7 +72,7 @@ readingTime: 7
 
 ![image.png](/images/posts/817f5dfa-acb5-4b69-8a3a-a86fff7f84ec/46380b1e61768998b30e7f941ebe9efc.png)
 
-## 报错
+### 报错
 ![image.png](/images/posts/817f5dfa-acb5-4b69-8a3a-a86fff7f84ec/b152ac4f0a4be39a2b300aa973aa57d6.png)
 - 方案一
 
@@ -80,7 +80,7 @@ readingTime: 7
 
 - 方案二 重试
 
-# 完成
+## 完成
 访问`20000`端口，一定要把端口放开
 
 ![image.png](/images/posts/817f5dfa-acb5-4b69-8a3a-a86fff7f84ec/0bc616ab097c4aec547e53226f9e0a9a.png)
