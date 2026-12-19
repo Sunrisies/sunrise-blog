@@ -11,6 +11,8 @@
 - 原生 View Transitions + CSS 入场动画
 - GitHub Actions 自动部署到自己的服务器（https://blog.sunrise1024.top）
 
+> 换电脑/交接请看 [HANDOVER.md](./HANDOVER.md)。
+
 ## 开发
 
 ```bash
