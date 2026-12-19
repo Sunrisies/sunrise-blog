@@ -9,7 +9,7 @@
 - Markdown + Content Collections（Zod 校验 frontmatter）
 - 原生 CSS（浅色 / 深色主题）
 - 原生 View Transitions + CSS 入场动画
-- GitHub Actions 自动部署到 GitHub Pages
+- GitHub Actions 自动部署到自己的服务器（https://blog.sunrise1024.top）
 
 ## 开发
 
@@ -30,6 +30,22 @@ pnpm preview
 - `/tags/<tag>/` 标签筛选页
 - `/about/` 关于页
 - `/rss.xml` RSS
+
+## 部署
+
+推送到 `main` 后会触发 `.github/workflows/deploy.yml`：
+
+1. `pnpm install --frozen-lockfile`
+2. `pnpm run check`
+3. `pnpm run build`（`SITE_URL` 默认 `https://blog.sunrise1024.top`）
+4. rsync 同步 `dist/` 到服务器 `/home/www/sunrise-blog`，并在服务器上原子切换目录（保留上一版为 `.prev`）
+5. 校验线上首页返回 200
+
+需要在 GitHub 仓库的 **Settings → Secrets and variables → Actions** 中配置：
+
+- Secret：`DEPLOY_SSH_KEY`（部署私钥，对应公钥已加入服务器 `root` 的 `authorized_keys`）
+
+可选 Variables（不填则用默认值）：`SITE_URL`、`BASE_PATH`、`DEPLOY_HOST`（`122.51.231.16`）、`DEPLOY_PORT`（`22`）、`DEPLOY_USER`（`root`）、`DEPLOY_PATH`（`/home/www/sunrise-blog`）。
 
 ## 写文章
 

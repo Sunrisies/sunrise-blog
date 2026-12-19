@@ -100,17 +100,18 @@ git push
 
 1. 安装依赖
 2. 运行 `pnpm run check`
-3. 运行 `pnpm run build`
-4. 部署到 GitHub Pages
+3. 运行 `pnpm run build`（`SITE_URL` 默认 `https://blog.sunrise1024.top`）
+4. rsync 同步 `dist/` 到服务器 `/home/www/sunrise-blog` 并原子切换目录
+5. 校验线上首页返回 200
 
-首次使用需要在 GitHub 仓库的 **Settings → Pages** 中把 Source 设为 **GitHub Actions**。
-
-如果部署在 `https://<用户名>.github.io/<仓库名>/` 这样的项目路径下，需要在仓库
-**Settings → Variables → Actions** 中设置：
+部署目标默认为 `root@122.51.231.16:22`，所需 Secret 为 `DEPLOY_SSH_KEY`（部署私钥）。
+如需修改目标或站点地址，在仓库 **Settings → Variables → Actions** 中设置：
 
 ```text
-SITE_URL = https://<用户名>.github.io
-BASE_PATH = /<仓库名>/
+SITE_URL = https://blog.sunrise1024.top
+BASE_PATH = /
+DEPLOY_HOST = 122.51.231.16
+DEPLOY_PORT = 22
+DEPLOY_USER = root
+DEPLOY_PATH = /home/www/sunrise-blog
 ```
-
-如果是 `https://<用户名>.github.io/` 根域名或绑定了自定义域名，`BASE_PATH` 保持 `/` 即可。

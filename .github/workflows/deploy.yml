@@ -1,22 +1,24 @@
-name: Deploy to GitHub Pages
+name: Deploy blog.sunrise1024.top
 
 on:
   push:
     branches: [main]
   workflow_dispatch:
 
-permissions:
-  contents: read
-  pages: write
-  id-token: write
-
 concurrency:
-  group: pages
+  group: deploy-blog
   cancel-in-progress: false
 
 jobs:
-  build:
+  build-and-deploy:
     runs-on: ubuntu-latest
+    env:
+      SITE_URL: ${{ vars.SITE_URL || 'https://blog.sunrise1024.top' }}
+      BASE_PATH: ${{ vars.BASE_PATH || '/' }}
+      DEPLOY_HOST: ${{ vars.DEPLOY_HOST || '122.51.231.16' }}
+      DEPLOY_PORT: ${{ vars.DEPLOY_PORT || '22' }}
+      DEPLOY_USER: ${{ vars.DEPLOY_USER || 'root' }}
+      DEPLOY_PATH: ${{ vars.DEPLOY_PATH || '/home/www/sunrise-blog' }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -40,25 +42,40 @@ jobs:
 
       - name: Build
         run: pnpm run build
+
+      - name: Configure SSH
         env:
-          SITE_URL: ${{ vars.SITE_URL || 'https://sunrise.example.com' }}
-          BASE_PATH: ${{ vars.BASE_PATH || '/' }}
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+        run: |
+          set -euo pipefail
+          if [ -z "${DEPLOY_SSH_KEY:-}" ]; then
+            echo "::error::缺少 GitHub Secret：DEPLOY_SSH_KEY"
+            exit 1
+          fi
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$DEPLOY_SSH_KEY" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          ssh-keyscan -p "$DEPLOY_PORT" -H "$DEPLOY_HOST" > ~/.ssh/known_hosts
+          chmod 600 ~/.ssh/known_hosts
 
-      - name: Configure Pages
-        uses: actions/configure-pages@v5
+      - name: Deploy static site
+        run: |
+          set -euo pipefail
+          SSH_OPTS=(-i "$HOME/.ssh/deploy_key" -p "$DEPLOY_PORT" -o BatchMode=yes -o StrictHostKeyChecking=yes)
 
-      - name: Upload Pages artifact
-        uses: actions/upload-pages-artifact@v3
-        with:
-          path: dist
+          # 1) 先同步到临时目录，避免同步过程中线上文件不完整
+          rsync -az --delete -e "ssh ${SSH_OPTS[*]}" dist/ "${DEPLOY_USER}@${DEPLOY_HOST}:${DEPLOY_PATH}.next/"
 
-  deploy:
-    needs: build
-    runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
-    steps:
-      - name: Deploy to GitHub Pages
-        id: deployment
-        uses: actions/deploy-pages@v4
+          # 2) 在服务器上原子切换目录，保留上一版为 .prev
+          ssh "${SSH_OPTS[@]}" "${DEPLOY_USER}@${DEPLOY_HOST}" "set -euo pipefail
+            chmod -R a+rX '${DEPLOY_PATH}.next'
+            rm -rf '${DEPLOY_PATH}.prev'
+            if [ -d '${DEPLOY_PATH}' ]; then mv '${DEPLOY_PATH}' '${DEPLOY_PATH}.prev'; fi
+            mv '${DEPLOY_PATH}.next' '${DEPLOY_PATH}'"
+
+      - name: Verify site
+        run: |
+          set -euo pipefail
+          code="$(curl -sS -o /dev/null -m 20 -w '%{http_code}' "${SITE_URL}/")"
+          echo "https 状态码: ${code}"
+          [ "${code}" = "200" ]

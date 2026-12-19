@@ -13,7 +13,7 @@ export const SITE_KEYWORDS = [
   "编程学习",
   "最佳实践",
 ];
-export const SITE_URL = "https://sunrise1024.top";
+export const SITE_URL = "https://blog.sunrise1024.top";
 export const SITE_OG_IMAGE = "/blog.webp";
 export const SITE_FAVICON = "/favicon.ico";
 export const SITE_AUTHOR = {
