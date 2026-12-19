@@ -128,7 +128,7 @@
     });
   }
 
-  document.querySelectorAll('.prose pre:not([data-language="mermaid"])').forEach((pre) => {
+  document.querySelectorAll('.prose pre:not([data-language="mermaid"])').forEach((pre, index) => {
     if (pre.parentElement?.classList.contains("code-block")) return;
     const code = pre.querySelector("code");
     if (!code) return;
@@ -149,6 +149,30 @@
     button.textContent = "复制";
     button.setAttribute("aria-label", "复制代码");
     wrapper.appendChild(button);
+    const lines = (code.textContent ?? "").trimEnd().split("\n").length;
+    if (lines > 18) {
+      if (!pre.id) pre.id = `code-block-${index}`;
+      const toggle = document.createElement("button");
+      toggle.type = "button";
+      toggle.className = "code-toggle";
+      toggle.setAttribute("aria-controls", pre.id);
+      wrapper.appendChild(toggle);
+      const fold = (collapsed) => {
+        wrapper.classList.toggle("collapsed", collapsed);
+        toggle.setAttribute("aria-expanded", String(!collapsed));
+        toggle.textContent = collapsed ? `展开全部 ${lines} 行 ↓` : "收起代码 ↑";
+        if (collapsed) pre.scrollTop = 0;
+      };
+      fold(true);
+      toggle.addEventListener("click", () => {
+        const collapse = !wrapper.classList.contains("collapsed");
+        fold(collapse);
+        if (collapse && toggle.getBoundingClientRect().top < 0) {
+          toggle.scrollIntoView({ block: "center" });
+        }
+      });
+    }
+
     let resetTimer = 0;
     button.addEventListener("click", async () => {
       const text = (code.textContent ?? "").replace(/\s+$/, "");
@@ -166,6 +190,44 @@
       }, 1600);
     });
   });
+
+  const prose = document.querySelector(".post-page .prose");
+  const resume = document.querySelector(".resume-reading");
+  if (prose && resume) {
+    const key = "sunrise-reading:" + location.pathname;
+    const blocks = Array.from(prose.children);
+    try {
+      const mark = JSON.parse(localStorage.getItem(key) || "null");
+      const block = blocks[mark?.index];
+      if (!location.hash && block && mark.count === blocks.length && Number.isFinite(mark.offset)) {
+        resume.hidden = false;
+        resume.addEventListener("click", () => {
+          resume.hidden = true;
+          if (mark.expanded) block.querySelector(".code-toggle")?.click();
+          const bounds = block.getBoundingClientRect();
+          window.scrollTo({ top: window.scrollY + bounds.top + bounds.height * mark.offset - 100, behavior: "instant" });
+        }, { once: true });
+      }
+    } catch { /* Ignore unavailable storage. */ }
+    window.addEventListener("pagehide", () => {
+      try {
+        const bounds = prose.getBoundingClientRect();
+        if (bounds.top > 0 || window.scrollY < 120) return;
+        if (bounds.bottom <= window.innerHeight + 20) {
+          localStorage.removeItem(key);
+          return;
+        }
+        const index = blocks.findIndex(block => block.getBoundingClientRect().bottom > 100);
+        if (index < 0) return;
+        const block = blocks[index];
+        const rect = block.getBoundingClientRect();
+        const expanded = block.querySelector(".code-toggle")?.getAttribute("aria-expanded") === "true";
+        localStorage.setItem(key, JSON.stringify({
+          index, count: blocks.length, expanded, offset: (100 - rect.top) / Math.max(rect.height, 1),
+        }));
+      } catch { /* Private browsing may disable storage. */ }
+    });
+  }
 
   const zoomableImages = Array.from(document.querySelectorAll(".prose img")).filter(
     (img) => !img.closest("a")

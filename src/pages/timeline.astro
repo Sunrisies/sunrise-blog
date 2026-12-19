@@ -1,11 +1,11 @@
 ---
 import BaseLayout from "../layouts/BaseLayout.astro";
-import { getCollection } from "astro:content";
+import { getPosts } from "../utils/collection";
 import { getPostPath, getReadingTime, sortPosts } from "../utils/posts";
 import { withBase } from "../utils/url";
 import { SITE_TITLE } from "../consts";
 
-const allPosts = sortPosts(await getCollection("posts"));
+const allPosts = sortPosts(await getPosts());
 const dayKey = (date: Date) => date.toISOString().slice(0, 10);
 const dayCounts = new Map<string, number>();
 for (const post of allPosts) {

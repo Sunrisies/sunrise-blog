@@ -1,0 +1,62 @@
+# Blog site block only. The generated fallback pages are also the route allowlist.
+map {query} {blog_query} {
+    "" ""
+    default "?{query}"
+}
+@old_article {
+    path_regexp article ^/article/([a-zA-Z0-9_-]+)/?$
+    file {path}/index.html
+}
+redir @old_article /posts/{re.article.1}/{blog_query} 301
+
+@old_first path /blog/1 /blog/1/
+redir @old_first /posts/{blog_query} 301
+@old_page {
+    path_regexp page ^/blog/([0-9]+)/?$
+    file {path}/index.html
+}
+redir @old_page /posts/page/{re.page.1}/{blog_query} 301
+
+map {path} {old_tag_path} {
+    ~^/tag/性能优化/?$ /tags/performance/
+    ~^/tag/vue[.]js/?$ /tags/vue-js/
+    ~^/tag/tcp/ip/?$ /tags/tcpip/
+    ~^/tag/node[.]js/?$ /tags/node-js/
+    ~^/tag/c[+][+]/?$ /tags/cpp/
+    "~^/tag/view design/?$" /tags/view-design/
+    ~^/tag/个人开发/?$ /tags/%E4%B8%AA%E4%BA%BA%E5%BC%80%E5%8F%91/
+    ~^/tag/中间件/?$ /tags/%E4%B8%AD%E9%97%B4%E4%BB%B6/
+    ~^/tag/人工智能/?$ /tags/%E4%BA%BA%E5%B7%A5%E6%99%BA%E8%83%BD/
+    ~^/tag/前端/?$ /tags/%E5%89%8D%E7%AB%AF/
+    ~^/tag/单片机/?$ /tags/%E5%8D%95%E7%89%87%E6%9C%BA/
+    ~^/tag/后端/?$ /tags/%E5%90%8E%E7%AB%AF/
+    ~^/tag/大数据/?$ /tags/%E5%A4%A7%E6%95%B0%E6%8D%AE/
+    ~^/tag/学习方法/?$ /tags/%E5%AD%A6%E4%B9%A0%E6%96%B9%E6%B3%95/
+    ~^/tag/安全/?$ /tags/%E5%AE%89%E5%85%A8/
+    ~^/tag/安卓/?$ /tags/%E5%AE%89%E5%8D%93/
+    ~^/tag/容器/?$ /tags/%E5%AE%B9%E5%99%A8/
+    ~^/tag/嵌入式硬件/?$ /tags/%E5%B5%8C%E5%85%A5%E5%BC%8F%E7%A1%AC%E4%BB%B6/
+    ~^/tag/开发语言/?$ /tags/%E5%BC%80%E5%8F%91%E8%AF%AD%E8%A8%80/
+    ~^/tag/数据库/?$ /tags/%E6%95%B0%E6%8D%AE%E5%BA%93/
+    ~^/tag/数码相机/?$ /tags/%E6%95%B0%E7%A0%81%E7%9B%B8%E6%9C%BA/
+    ~^/tag/服务器/?$ /tags/%E6%9C%8D%E5%8A%A1%E5%99%A8/
+    ~^/tag/物联网/?$ /tags/%E7%89%A9%E8%81%94%E7%BD%91/
+    ~^/tag/缓存/?$ /tags/%E7%BC%93%E5%AD%98/
+    ~^/tag/编辑器/?$ /tags/%E7%BC%96%E8%BE%91%E5%99%A8/
+    ~^/tag/腾讯云/?$ /tags/%E8%85%BE%E8%AE%AF%E4%BA%91/
+    ~^/tag/自动化/?$ /tags/%E8%87%AA%E5%8A%A8%E5%8C%96/
+    ~^/tag/运维/?$ /tags/%E8%BF%90%E7%BB%B4/
+    ~^/tag/音视频/?$ /tags/%E9%9F%B3%E8%A7%86%E9%A2%91/
+    default /tags/{re.oldtag.1}/
+}
+@old_tag {
+    path_regexp oldtag ^/tag/([a-zA-Z0-9_.+-]+|tcp/ip|view\x20design|[\p{L}\p{N}-]+)/?$
+    file {path}/index.html
+}
+redir @old_tag {old_tag_path}{blog_query} 301
+@former_cpp {
+    path /tags/c /tags/c/
+    file /tag/c++/index.html
+    not file /tag/c/index.html
+}
+redir @former_cpp /tags/cpp/{blog_query} 301

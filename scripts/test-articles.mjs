@@ -38,3 +38,24 @@ runInNewContext(toc, {
   window: { addEventListener() {}, innerHeight: 900, scrollY: 0 },
 });
 assert.equal(target, "1-安装插件");
+
+// A complete increment response and a fresh session hit both avoid the full article GET.
+const cache = new Map();
+const requests = [];
+for (let visit = 0; visit < 2; visit++) {
+  const views = {};
+  runInNewContext(client, {
+    document: { querySelector: selector => ({
+      "[data-post-uuid]": { dataset: { apiBase: "/test" }, getAttribute: () => "new" },
+      "[data-article-views]": views,
+    })[selector] },
+    sessionStorage: { getItem: key => cache.get(key), setItem: (key, value) => cache.set(key, value) },
+    fetch: async path => {
+      requests.push(path);
+      return Response.json({ code: 200, data: { views: 5, csdn_views: 2 } });
+    },
+  });
+  await setImmediate();
+  assert.equal(views.textContent, "7 次观看");
+}
+assert.deepEqual(requests, ["/test/posts/new/view"]);

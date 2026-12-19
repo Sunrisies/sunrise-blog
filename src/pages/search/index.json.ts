@@ -1,9 +1,9 @@
-import { getCollection } from "astro:content";
+import { getPosts } from "../../utils/collection";
 import { getPostPath, getReadingTime, sortPosts } from "../../utils/posts";
 import { withBase } from "../../utils/url";
 
 export async function GET() {
-  const allPosts = sortPosts(await getCollection("posts"));
+  const allPosts = sortPosts(await getPosts());
   const plainText = (markdown: string) =>
     markdown
       .replace(/!\[[^\]]*\]\([^)]*\)/g, " ")

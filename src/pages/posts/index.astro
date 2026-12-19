@@ -1,8 +1,8 @@
 ---
-import { getCollection } from "astro:content";
+import { getPosts } from "../../utils/collection";
 import PostsPage from "../../components/PostsPage.astro";
 import { sortPosts } from "../../utils/posts";
 
-const allPosts = sortPosts(await getCollection("posts"));
+const allPosts = sortPosts(await getPosts());
 ---
 <PostsPage posts={allPosts} page={1} />

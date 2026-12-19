@@ -2,7 +2,20 @@
 
 ## 1. 新建文章
 
-在 `src/content/posts/` 下新建一个 `.md` 文件：
+推荐在项目根目录创建草稿，第二个参数是可选的英文短名。
+
+```bash
+pnpm new "Vue 3 响应式原理" vue-reactivity
+pnpm dev
+```
+
+命令创建 `src/content/posts/vue-reactivity.md` 和 `public/images/posts/vue-reactivity/`，不会覆盖已有文章。省略短名时自动生成。打开本地开发站点的 `/posts/vue-reactivity/` 即可预览。
+
+发布前填写摘要，将 `draft: true` 改为 `draft: false`。草稿不会进入生产页面、搜索、RSS、站点地图或旧链接。请将草稿图片放在专属同名目录，生产构建会排除该目录。其他文章不要引用草稿图片。
+
+**仓库公开。** 草稿只在网站上隐藏。请勿提交不希望公开的文字或图片。
+
+也可以在 `src/content/posts/` 下手动新建一个 `.md` 文件：
 
 ```text
 src/content/posts/my-new-article.md
@@ -23,6 +36,7 @@ react-video-player.md  →  /posts/react-video-player/
 title: "文章标题"
 description: "文章摘要，会显示在文章列表中，也会用于 SEO 描述。"
 pubDate: 2026-08-18
+draft: true
 category: "前端工程"
 tags: ["React", "TypeScript", "组件库"]
 # readingTime: 8
@@ -39,6 +53,7 @@ tags: ["React", "TypeScript", "组件库"]
 | `title` | 是 | 文章标题 |
 | `description` | 是 | 文章摘要 |
 | `pubDate` | 是 | 发布日期，格式 `YYYY-MM-DD` |
+| `draft` | 否 | 默认 false，设为 true 只在开发模式展示 |
 | `category` | 否 | 文章分类，默认 `随笔` |
 | `tags` | 否 | 标签数组，可自动生成标签页和标签筛选页 |
 | `readingTime` | 否 | 预计阅读时间（分钟）；不写时按正文自动估算 |
@@ -73,7 +88,7 @@ const hello = "world";
 ![图片说明](/images/posts/my-new-article/cover.png)
 ```
 
-直接使用 PNG、JPEG 或 WebP 即可。发布构建会自动选择较小的图片版本，并给每篇文章首张本地图片之后的图片开启懒加载。点击正文图片可查看原图。建议填写有意义的图片说明。
+直接使用 PNG、JPEG 或 WebP 即可。发布构建会自动选择较小的图片版本，并给每篇文章首张本地图片之后的图片开启懒加载。点击正文图片可查看原图。建议填写有意义的图片说明。`pnpm verify` 会列出使用空说明、文件名或占位文字的文章。提示不阻止发布。
 
 修改已发布的文章时，请同步更新 `updatedDate`，以便 RSS 反映最近一次内容变更。
 
@@ -96,7 +111,10 @@ pnpm build
 发布文章：
 
 ```bash
-git add src/content/posts/ public/images/posts/
+git add src/content/posts/vue-reactivity.md
+# 有图片时一并提交对应的目录
+# git add public/images/posts/vue-reactivity/
+git diff --cached --stat
 git commit -m "post: 新文章标题"
 git push
 ```

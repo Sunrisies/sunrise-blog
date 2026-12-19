@@ -1,5 +1,5 @@
 import type { APIRoute } from "astro";
-import { getCollection } from "astro:content";
+import { getPosts } from "../utils/collection";
 import { marked } from "marked";
 import { getPostPath, sortPosts } from "../utils/posts";
 import { withBase } from "../utils/url";
@@ -19,7 +19,7 @@ const toAbsoluteHtml = (html: string, siteUrl: string) =>
     .replaceAll("]]>", "]]]]><![CDATA[>");
 
 export const GET: APIRoute = async ({ site }) => {
-  const posts = sortPosts(await getCollection("posts"));
+  const posts = sortPosts(await getPosts());
   const siteUrl = (site?.toString() ?? SITE_URL).replace(/\/$/, "");
   const lastChange = Math.max(0, ...posts.flatMap(({ data }) => [
     data.pubDate.getTime(), data.updatedDate?.getTime() ?? 0,

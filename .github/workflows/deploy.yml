@@ -83,13 +83,25 @@ jobs:
         run: |
           set -euo pipefail
           ssh_opts=(-i "$HOME/.ssh/deploy_key" -p "$DEPLOY_PORT" -o BatchMode=yes -o StrictHostKeyChecking=yes -o IdentitiesOnly=yes)
+          ssh_opts+=(-o ControlMaster=auto -o ControlPersist=90 -o "ControlPath=$HOME/.ssh/blog-%C" -o ConnectTimeout=15 -o ServerAliveInterval=15)
           host="$DEPLOY_USER@$DEPLOY_HOST"
+          close_connection() {
+            ssh "${ssh_opts[@]}" -O exit "$host" 2>/dev/null || true
+          }
+          trap close_connection EXIT
           releases="${DEPLOY_PATH}.releases"
           release="release-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          incoming=".incoming-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
           printf '%s\n' "$GITHUB_SHA" > dist/version.txt
-          ssh "${ssh_opts[@]}" "$host" "test -L '$DEPLOY_PATH' && test '$DEPLOY_PATH' -ef '$releases/current' && cd '$releases' && mkdir '$release'"
-          rsync -rtpcz --copy-dest="$releases/current" --chmod=Du=rwx,Dgo=rx,Fu=rw,Fgo=r -e "ssh ${ssh_opts[*]}" dist/ "$host:$releases/$release/"
-          ssh "${ssh_opts[@]}" "$host" "cd '$releases' && python3 - '$release' '$GITHUB_SHA' '$DEPLOY_PATH'" < scripts/activate.py
+          ssh "${ssh_opts[@]}" "$host" "test -L '$DEPLOY_PATH' && test '$DEPLOY_PATH' -ef '$releases/current' && cd '$releases' && mkdir '$incoming'"
+          cleanup_upload() {
+            ssh "${ssh_opts[@]}" "$host" "cd '$releases' && rm -rf -- '$incoming'" || true
+            close_connection
+          }
+          trap cleanup_upload EXIT
+          rsync -rtpcz --copy-dest="$releases/current" --chmod=Du=rwx,Dgo=rx,Fu=rw,Fgo=r -e "ssh ${ssh_opts[*]}" dist/ "$host:$releases/$incoming/"
+          ssh "${ssh_opts[@]}" "$host" "cd '$releases' && mv -T '$incoming' '$release' && python3 - '$release' '$GITHUB_SHA' '$DEPLOY_PATH'" < scripts/activate.py
+          trap close_connection EXIT
 
       - name: Verify public release
         run: |

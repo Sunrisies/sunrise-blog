@@ -2209,3 +2209,31 @@ html:active-view-transition-type(theme)[data-theme="light"]::view-transition-new
     grid-template-columns: 1fr;
   }
 }
+
+.resume-reading,
+.code-toggle {
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  color: var(--accent);
+  background: var(--bg-soft);
+  font: inherit;
+  font-size: 13px;
+  padding: 6px 12px;
+  cursor: pointer;
+}
+
+.resume-reading { margin-bottom: 14px; }
+.code-block:has(.code-toggle) { margin: 1.7em 0; }
+.prose .code-block:has(.code-toggle) > pre { margin: 0; border-radius: 12px 12px 0 0; }
+.code-toggle { width: 100%; border-top: 0; border-radius: 0 0 12px 12px; }
+.code-toggle:hover, .resume-reading:hover { color: var(--text-strong); }
+
+@media screen {
+  .prose .code-block.collapsed > pre {
+    max-height: calc(18lh + 44px);
+    overflow-y: hidden;
+  }
+}
+@media print {
+  .code-toggle, .resume-reading { display: none; }
+}

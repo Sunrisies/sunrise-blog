@@ -1,6 +1,9 @@
 """Validate the static build without contacting external services."""
 import json
 import os
+import subprocess
+import re
+from collections import Counter
 from html.parser import HTMLParser
 from pathlib import Path
 from urllib.parse import unquote, urljoin, urlsplit
@@ -11,6 +14,8 @@ site = os.getenv("SITE_URL", "https://blog.sunrise1024.top").rstrip("/")
 base = os.getenv("BASE_PATH", "/").rstrip("/") + "/"
 root = site + base
 errors = set()
+alt_issues = Counter()
+placeholder = re.compile(r"^(?:在这里插入图片描述|请添加图片描述|alt text|图片说明|.*\.(?:png|jpe?g|webp|gif)|)$", re.I)
 
 
 def check(url, source, page=root):
@@ -38,6 +43,9 @@ class Links(HTMLParser):
                 check(value, self.source, self.page)
 
         values = dict(attrs)
+        if tag == "img" and "/images/posts/" in (values.get("data-original") or values.get("src") or ""):
+            if placeholder.fullmatch((values.get("alt") or "").strip()):
+                alt_issues[self.source.parent.name] += 1
         if tag == "img" and "data-original" in values:
             if not all(values.get(k) for k in ("width", "height", "loading", "decoding")):
                 errors.add(f"Missing image dimensions or loading strategy: {self.source}")
@@ -59,8 +67,16 @@ for file in pages:
     parser.close()
 
 posts = json.loads((dist / "search/index.json").read_text(encoding="utf-8"))
-expected = {root + "posts/" + p.relative_to("src/content/posts").with_suffix("").as_posix() + "/"
-            for p in Path("src/content/posts").rglob("*.md")}
+source = json.loads(subprocess.check_output(["node", "scripts/content.mjs"]))
+expected = {root + "posts/" + slug + "/" for slug in source["published"]}
+for slug in source["drafts"]:
+    for folder in ("posts", "article", "images/posts"):
+        if (dist / folder / slug).exists():
+            errors.add(f"Draft leaked into {folder}: {slug}")
+if alt_issues:
+    print(f"正文图片说明待完善：{sum(alt_issues.values())} 张，涉及 {len(alt_issues)} 篇文章")
+    for slug, count in sorted(alt_issues.items()):
+        print(f"  src/content/posts/{slug}.md ({count})")
 search = [urljoin(root, p["u"]) for p in posts]
 rss = ET.parse(dist / "rss.xml")
 feed = [item.findtext("link") for item in rss.findall("./channel/item")]

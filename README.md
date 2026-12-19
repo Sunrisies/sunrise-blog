@@ -32,6 +32,12 @@ pnpm preview
 - 转换缓存位于 `node_modules/.cache/sunrise/`，GitHub Actions 会跨构建复用。脚本和样式由 Astro 生成带内容哈希的文件名，部署时间单独写入 `build.json`。
 - 文章列表、相关推荐和相邻文章链接启用 Astro 悬停预取。浏览器原生处理导航和页面切换动画。
 
+## 写作与阅读
+
+使用 `pnpm new "文章标题" [英文短名]` 创建草稿。详见 [写作指南](./WRITING.md)。本站是公开仓库，网站隐藏草稿不能阻止 GitHub 展示已提交的源码。
+
+超过 18 行的代码默认折叠，复制按钮始终复制完整代码。离开文章时，浏览器将阅读位置保存在本机。再次打开时可点击“继续上次阅读”，带章节锚点的链接优先定位章节。浏览量在同一标签页内缓存 5 分钟。
+
 ## 页面
 
 - `/` 首页
@@ -53,7 +59,7 @@ pnpm preview
 `pnpm verify` 单独检查已有的 dist，包括内部链接、搜索、RSS、Sitemap 和临时目录中的发布回滚测试。
 测试子目录可运行 `BASE_PATH=/blog/ pnpm test`。
 
-推送到 main 后，Actions 只构建一次并验证产物。rsync 按校验和复用服务器上的未变文件，压缩传输更新。手动触发 workflow 时额外测试子目录。
+推送到 main 后，Actions 只构建一次并验证产物。SSH 连接在上传和切换时复用。rsync 按校验和复用服务器上的未变文件，压缩传输更新。上传阶段失败会尝试清理本次临时目录。手动触发 workflow 时额外测试子目录。
 默认主机为 `175.27.135.250:22`，账号为 `blog-deploy`，站点路径为
 `/home/docker/caddy/www/sunrise-blog`。可通过 Variables 覆盖 `SITE_URL`、`BASE_PATH`、
 `DEPLOY_HOST`、`DEPLOY_PORT`、`DEPLOY_PATH`。
@@ -89,7 +95,9 @@ www/
 
 ## 旧链接
 
-`pnpm build` 会在 dist 生成旧文章、分页和标签的跳转页，并在 `.astro/legacy.caddy` 生成对应的 301 规则。单独部署 dist 时使用 HTML 跳转。需要 HTTP 301 时，将与正式构建相同 BASE_PATH 生成的规则文件放到 Caddy 容器可读的配置目录，在博客站点块中加入 `import /etc/caddy/legacy.caddy`，验证配置后重载。规则变化时同步更新文件。抽测 `/blog/1`、`/tag/vue.js` 和一个旧文章地址，确认 Location 指向实际页面。
+线上使用 [deploy/legacy.caddy](./deploy/legacy.caddy) 中的规则，将旧文章、分页和历史标签地址以 HTTP 301 跳转至新路径，保留查询参数。规则部署在博客的 Caddy 站点块内。文章发布会同步静态跳转页，Caddy 按文件是否存在识别有效路径。普通文章发布无需重载 Caddy。
+
+仅托管 dist 时由静态 HTML 兼容旧链接。迁移服务器时由管理员将上述规则放入博客站点块，验证后重载。增加特殊标签别名或更改 BASE_PATH 时需同步检查网关规则。部署账号没有网关配置写权限。
 
 ## 静态发布与原有接口
 

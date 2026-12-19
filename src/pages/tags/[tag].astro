@@ -1,14 +1,14 @@
 ---
 import BaseLayout from "../../layouts/BaseLayout.astro";
 import PostList from "../../components/PostList.astro";
-import { getCollection } from "astro:content";
+import { getPosts } from "../../utils/collection";
 import { getTagDescription, tagToSlug } from "../../utils/tags";
 import { sortPosts, type Post } from "../../utils/posts";
 import { withBase } from "../../utils/url";
 import { SITE_TITLE } from "../../consts";
 
 export async function getStaticPaths() {
-  const posts = await getCollection("posts");
+  const posts = await getPosts();
   const tagMap = new Map<string, Post[]>();
   for (const post of posts) {
     for (const tag of post.data.tags) {

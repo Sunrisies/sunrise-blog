@@ -1,6 +1,7 @@
 ---
 import BaseLayout from "../../layouts/BaseLayout.astro";
-import { getCollection, render } from "astro:content";
+import { render } from "astro:content";
+import { getPosts } from "../../utils/collection";
 import type { Post } from "../../utils/posts";
 import { getBackendUuid, getPostPath, getReadingTime, sortPosts, getRelatedPosts } from "../../utils/posts";
 import { formatLongDate, formatShortDate } from "../../utils/date";
@@ -9,7 +10,7 @@ import { withBase } from "../../utils/url";
 import { API_BASE, SITE_AUTHOR, SITE_OG_IMAGE, SITE_TITLE, SITE_URL } from "../../consts";
 
 export async function getStaticPaths() {
-  const posts = sortPosts(await getCollection("posts"));
+  const posts = sortPosts(await getPosts());
   const related = getRelatedPosts(posts);
   return posts.map((post, index) => ({
     params: { slug: post.id },
@@ -123,6 +124,7 @@ const postJsonLd = [
           </div>
           <h1 class="article-title">{post.data.title}</h1>
           <p class="article-summary">{post.data.description}</p>
+          <button type="button" class="resume-reading" hidden>继续上次阅读</button>
           <div class="article-author">
             <img
               class="article-author-avatar"
@@ -301,45 +303,57 @@ const postJsonLd = [
     const API = pageMain?.dataset.apiBase;
     if (articleUuid && API) {
       const viewsEl = document.querySelector<HTMLElement>("[data-article-views]");
-      const loadViews = () => {
-        fetch(`${API}/posts/${encodeURIComponent(articleUuid)}`)
-          .then(async (res) => res.ok ? res.json() : null)
-          .then((json) => {
-            const data = json?.data;
-            if (!data || !viewsEl) return;
-            const total = Number(data.views || 0) + Number(data.csdn_views || 0);
-            if (!Number.isFinite(total)) return;
-            viewsEl.textContent = `${total} 次观看`;
-            viewsEl.hidden = false;
-          })
-          .catch(() => {});
+      const key = `sunrise-viewed:${articleUuid}`;
+      const endpoint = `${API}/posts/${encodeURIComponent(articleUuid)}`;
+      const show = (total: number) => {
+        if (!viewsEl) return;
+        viewsEl.textContent = `${total} 次观看`;
+        viewsEl.hidden = false;
       };
-      const viewKey = `sunrise-viewed:${articleUuid}`;
-      let alreadyViewed = false;
-      try {
-        alreadyViewed = sessionStorage.getItem(viewKey) === "1";
-      } catch {
-        alreadyViewed = false;
-      }
-      if (alreadyViewed) {
-        loadViews();
-      } else {
-        fetch(`${API}/posts/${encodeURIComponent(articleUuid)}/view`, { method: "POST" })
-          .then(async (res) => {
-            if (!res.ok) return;
-            if (res.status !== 204) {
-              const body = await res.json();
-              if (body.code != null && body.code !== 200 && body.code !== 0) return;
+      const update = async () => {
+        let viewed = false;
+        try {
+          const saved = sessionStorage.getItem(key);
+          const cache = saved && JSON.parse(saved);
+          viewed = cache === 1 || cache?.viewed === true;
+          if (viewed && Number.isFinite(cache?.total) && Date.now() - cache.time < 300_000) {
+            show(cache.total);
+            return;
+          }
+        } catch { /* Storage may be unavailable. */ }
+
+        const remember = (total?: number) => {
+          if (!viewed) return;
+          try {
+            sessionStorage.setItem(key, JSON.stringify({ viewed, total, time: Date.now() }));
+          } catch { /* Storage may be unavailable. */ }
+        };
+        let data;
+        if (!viewed) {
+          try {
+            const response = await fetch(`${endpoint}/view`, { method: "POST" });
+            if (response.ok) {
+              const body = response.status === 204 ? {} : await response.json();
+              if (body.code == null || body.code === 200 || body.code === 0) {
+                viewed = true;
+                remember();
+                if (body.data?.views != null && body.data?.csdn_views != null) data = body.data;
+              }
             }
-            try {
-              sessionStorage.setItem(viewKey, "1");
-            } catch {
-              /* ignore */
-            }
-          })
-          .catch(() => {})
-          .finally(loadViews);
-      }
+          } catch { /* A failed increment can still show the existing count. */ }
+        }
+        if (!data) {
+          const response = await fetch(endpoint);
+          if (!response.ok) return;
+          data = (await response.json())?.data;
+        }
+        if (data?.views == null) return;
+        const total = Number(data.views) + Number(data.csdn_views ?? 0);
+        if (!Number.isFinite(total)) return;
+        show(total);
+        remember(total);
+      };
+      void update().catch(() => {});
     }
 
     const feedbackEl = document.querySelector<HTMLElement>(".article-feedback");

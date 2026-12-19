@@ -17,5 +17,6 @@ if (browser) {
     build(false);
   }
 }
+execFileSync(process.execPath, ["scripts/content.mjs", "--exclude-drafts"], { stdio: "inherit" });
 await import("./images.mjs");
 await import("./legacy.mjs");
