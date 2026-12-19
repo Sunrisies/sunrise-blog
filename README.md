@@ -23,6 +23,15 @@ pnpm build
 pnpm preview
 ```
 
+## 静态资源与缓存
+
+使用 `pnpm build` 生成发布目录。开发预览使用原图和按需加载的 Mermaid，生产预览使用 `pnpm build && pnpm preview`。
+
+- 文章正文中的本地 PNG、JPEG 和 WebP 由 Sharp 生成响应式图片。原始文件仍用于点击放大和 RSS。不会改动 public 中的文件。
+- 构建机有 Chrome 或 Chromium 时，自动生成明暗两套 Mermaid SVG。可以用 `CHROME_PATH` 指定浏览器路径，或设为 `off` 使用客户端渲染。无浏览器或渲染失败时保留客户端渲染。
+- 转换缓存位于 `node_modules/.cache/sunrise/`，GitHub Actions 会跨构建复用。脚本和样式由 Astro 生成带内容哈希的文件名，部署时间单独写入 `build.json`。
+- 文章列表、相关推荐和相邻文章链接启用 Astro 悬停预取。浏览器原生处理导航和页面切换动画。
+
 ## 页面
 
 - `/` 首页
@@ -38,21 +47,38 @@ pnpm preview
 - `/about/` 关于页
 - `/rss.xml` RSS
 
-## 部署
+## 验证与部署
 
-推送到 `main` 后会触发 `.github/workflows/deploy.yml`：
+使用 Node.js 24、pnpm 10 和 Python 3.9+。运行 `pnpm test` 完成类型检查、构建和产物验证。
+`pnpm verify` 单独检查已有的 dist，包括内部链接、搜索、RSS、Sitemap 和临时目录中的发布回滚测试。
+测试子目录可运行 `BASE_PATH=/blog/ pnpm test`。
 
-1. `pnpm install --frozen-lockfile`
-2. `pnpm run check`
-3. `pnpm run build`（`SITE_URL` 默认 `https://blog.sunrise1024.top`）
-4. rsync 同步 `dist/` 到服务器 `/home/docker/caddy/www/sunrise-blog`，并在服务器上原子切换目录（保留上一版为 `.prev`）
-5. 校验线上首页返回 200
+推送到 main 后，Actions 只构建一次并验证产物。rsync 按校验和复用服务器上的未变文件，压缩传输更新。手动触发 workflow 时额外测试子目录。
+默认主机为 `175.27.135.250:22`，账号为 `blog-deploy`，站点路径为
+`/home/docker/caddy/www/sunrise-blog`。可通过 Variables 覆盖 `SITE_URL`、`BASE_PATH`、
+`DEPLOY_HOST`、`DEPLOY_PORT`、`DEPLOY_PATH`。
 
-需要在 GitHub 仓库的 **Settings → Secrets and variables → Actions** 中配置：
+### 旧部署首次迁移
 
-- Secret：`DEPLOY_SSH_KEY`（部署私钥，对应公钥已加入服务器 `root` 的 `authorized_keys`）
+**旧版 root 密钥和普通站点目录不能直接用于新流程。** 需要服务器管理员先完成以下操作。
 
-可选 Variables（不填则用默认值）：`SITE_URL`、`BASE_PATH`、`DEPLOY_HOST`（`175.27.135.250`）、`DEPLOY_PORT`（`22`）、`DEPLOY_USER`（`root`）、`DEPLOY_PATH`（`/home/docker/caddy/www/sunrise-blog`）。
+1. 创建无 sudo 权限的部署账号，安装 rsync 和 Python 3。使用全新的 SSH 密钥对，将公钥放入该账号的 authorized_keys，私钥保存到仓库 Secret `DEPLOY_SSH_KEY`。确认旧密钥不再使用后撤销其 root 授权。
+2. 通过服务器控制台核对 `/etc/ssh/ssh_host_ed25519_key.pub` 与 `.github/deploy_known_hosts` 的密钥。更换主机或端口时，用 Variable `DEPLOY_KNOWN_HOSTS` 提供核验过的完整 known_hosts 记录。
+3. 备份现有站点。按下图将现有内容复制为初始版本，仅将 `sunrise-blog.releases` 及其内容授权部署账号写入。父目录和站点入口仍由管理员管理。使用相对软链接，确保 Caddy 容器能读取整个目录树。确认初始版本首页可读后，再将旧站点目录移到备份位置并安装入口链接。
+
+```text
+www/
+  sunrise-blog -> sunrise-blog.releases/current
+  sunrise-blog.releases/
+    current -> release-0-0
+    release-0-0/
+      index.html
+      ...
+```
+
+4. 手动运行 workflow，确认站点入口下的 `version.txt` 与提交 SHA 一致。发布脚本会在切换前后验证版本和关键文件，切换后验证失败会恢复旧链接。成功后 `previous` 指向上一版。若需手动回退，在 releases 目录执行 `ln -s "$(readlink previous)" .rollback && mv -Tf .rollback current`（GNU mv）。
+
+部署后还会通过 HTTPS 对比线上 `version.txt` 与此次提交 SHA，并逐字节核对首页。公网检查失败会标记工作流失败，避免因短时网络问题误回滚。
 
 ## 写文章
 
@@ -60,3 +86,11 @@ pnpm preview
 
 核心流程：在 `src/content/posts/` 新建 Markdown 文件，写好 frontmatter 和正文，
 提交并 push 到 `main`，GitHub Actions 会自动构建并部署。
+
+## 旧链接
+
+`pnpm build` 会在 dist 生成旧文章、分页和标签的跳转页，并在 `.astro/legacy.caddy` 生成对应的 301 规则。单独部署 dist 时使用 HTML 跳转。需要 HTTP 301 时，将与正式构建相同 BASE_PATH 生成的规则文件放到 Caddy 容器可读的配置目录，在博客站点块中加入 `import /etc/caddy/legacy.caddy`，验证配置后重载。规则变化时同步更新文件。抽测 `/blog/1`、`/tag/vue.js` 和一个旧文章地址，确认 Location 指向实际页面。
+
+## 静态发布与原有接口
+
+发布只需 dist 中的静态文件。新文章直接用 Markdown 文件名作为地址，无需创建数据库记录。已有 UUID 文章和临时文件箱继续使用 `PUBLIC_API_BASE`（默认 `https://api.sunrise1024.top/api/v1`）。如已有对应记录，可在文章 frontmatter 设置 `backendUuid` 关联原接口。没有关联的文章不发送统计请求，也不显示反馈表单。

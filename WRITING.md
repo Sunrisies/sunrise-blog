@@ -26,6 +26,7 @@ pubDate: 2026-08-18
 category: "前端工程"
 tags: ["React", "TypeScript", "组件库"]
 # readingTime: 8
+# backendUuid: "已有后端记录的 UUID，普通新文章请省略"
 ---
 
 正文从这里开始，使用 Markdown 编写。
@@ -72,6 +73,10 @@ const hello = "world";
 ![图片说明](/images/posts/my-new-article/cover.png)
 ```
 
+直接使用 PNG、JPEG 或 WebP 即可。发布构建会自动选择较小的图片版本，并给每篇文章首张本地图片之后的图片开启懒加载。点击正文图片可查看原图。建议填写有意义的图片说明。
+
+修改已发布的文章时，请同步更新 `updatedDate`，以便 RSS 反映最近一次内容变更。
+
 ## 4. 预览与发布
 
 本地预览：
@@ -91,27 +96,14 @@ pnpm build
 发布文章：
 
 ```bash
-git add .
+git add src/content/posts/ public/images/posts/
 git commit -m "post: 新文章标题"
 git push
 ```
 
-推送到 `main` 后，GitHub Actions 会自动执行：
+推送到 main 后，Actions 验证正式路径的构建、搜索、链接、统计和回滚，然后用 blog-deploy 账号发布，通过 HTTPS 校验线上提交号和首页。可在 [Actions](https://github.com/Sunrisies/sunrise-blog/actions/workflows/deploy.yml) 查看进度。日常写作不需要登录服务器。
 
-1. 安装依赖
-2. 运行 `pnpm run check`
-3. 运行 `pnpm run build`（`SITE_URL` 默认 `https://blog.sunrise1024.top`）
-4. rsync 同步 `dist/` 到服务器 `/home/docker/caddy/www/sunrise-blog` 并原子切换目录
-5. 校验线上首页返回 200
+## 浏览量与反馈
 
-部署目标默认为 `root@175.27.135.250:22`，所需 Secret 为 `DEPLOY_SSH_KEY`（部署私钥）。
-如需修改目标或站点地址，在仓库 **Settings → Variables → Actions** 中设置：
-
-```text
-SITE_URL = https://blog.sunrise1024.top
-BASE_PATH = /
-DEPLOY_HOST = 175.27.135.250
-DEPLOY_PORT = 22
-DEPLOY_USER = root
-DEPLOY_PATH = /home/docker/caddy/www/sunrise-blog
-```
+- 已迁移的 UUID 文件名继续使用原后端。若要将文件名改为英文短名，请在 frontmatter 写入原始 `backendUuid`，保留统计关联。
+- 新文章使用小写英文和连字符命名，保存并推送即可发布。没有原后端记录时，浏览量和反馈控件不会显示。

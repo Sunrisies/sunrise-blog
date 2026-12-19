@@ -5,7 +5,6 @@ import SiteFooter from "../components/SiteFooter.astro";
 import BackToTop from "../components/BackToTop.astro";
 import { withBase } from "../utils/url";
 import {
-  BUILD_TIME,
   SITE_AUTHOR,
   SITE_DESCRIPTION,
   SITE_FAVICON,
@@ -44,7 +43,7 @@ const {
 const site = Astro.site ?? new URL(SITE_URL);
 const origin = site.origin;
 const canonical = new URL(Astro.url.pathname, site).href;
-const absoluteUrl = (value: string) => (value.startsWith("http") ? value : new URL(value, origin).href);
+const absoluteUrl = (value: string) => (value.startsWith("http") ? value : new URL(withBase(value), origin).href);
 const ogImage = absoluteUrl(image);
 const allKeywords = [...new Set([...keywords, ...SITE_KEYWORDS])];
 
@@ -52,7 +51,7 @@ const organization = {
   "@context": "https://schema.org",
   "@type": "Organization",
   name: SITE_TITLE,
-  url: site.href,
+  url: new URL(withBase("/"), site).href,
   logo: absoluteUrl(SITE_FAVICON),
   sameAs: [SITE_AUTHOR.github],
 };
@@ -68,7 +67,7 @@ const structuredData = JSON.stringify([organization, ...jsonLd]).replace(/</g, "
     <meta name="keywords" content={allKeywords.join(",")} />
     <meta name="author" content={SITE_AUTHOR.name} />
     {noindex && <meta name="robots" content="noindex, follow" />}
-    <link rel="canonical" href={canonical} />
+    {!noindex && <link rel="canonical" href={canonical} />}
     <title>{title}</title>
 
     <meta property="og:site_name" content={SITE_TITLE} />
@@ -115,6 +114,6 @@ const structuredData = JSON.stringify([organization, ...jsonLd]).replace(/</g, "
     <slot />
     <SiteFooter />
     <BackToTop />
-    <script is:inline src={withBase(`/blog.js?v=${BUILD_TIME.getTime()}`)}></script>
+    <script src="../scripts/blog.js"></script>
   </body>
 </html>

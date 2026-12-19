@@ -10,8 +10,8 @@
 
 - Astro 7 静态博客，文章来源 `src/content/posts/*.md`（已从原 Nuxt 站迁移 97 篇）。
 - 推送到 `main` 后由 GitHub Actions 自动构建并 rsync 到 Caddy 服务器 `175.27.135.250:/home/docker/caddy/www/sunrise-blog`。
-- **⚠️ `blog.sunrise1024.top` 的 DNS 目前仍指向旧服务器 `122.51.231.16`**（旧 nginx + certbot 在提供当前线上访问）。Caddy 服务器上的静态文件和 Caddyfile 已就绪，但 Let's Encrypt 证书要等 DNS 切到 `175.27.135.250` 后才能签发。
-- 在 DNS 切换前：Action 部署到 Caddy 服务器；`blog.sunrise1024.top` 实际访问的是旧服务器（如需线上立即生效要手动同步，见 §4）。
+- DNS 已切到 175.27.135.250。已验证 HTTPS 可访问。
+- 旧服务器仍提供 API，迁移前保持运行。
 
 ---
 
@@ -85,7 +85,7 @@ git push
 ```
 
 推送到 `main` 后 GitHub Actions 自动执行：
-`pnpm install --frozen-lockfile` → `pnpm run check` → `pnpm run build` → rsync 部署 → 校验 `https://blog.sunrise1024.top/` 返回 200。
+`pnpm install --frozen-lockfile` → `pnpm run check` → `pnpm run build` → rsync 部署 → 校验站点目录中的版本及关键文件。
 
 查看部署状态：
 
@@ -98,7 +98,7 @@ gh run view <run-id> --repo Sunrisies/sunrise-blog --log
 
 ### 本地预览的一个坑（CORS）
 
-文章浏览量、读者反馈、临时文件箱这三个功能，浏览器直接请求 `https://api.sunrise1024.top/api/v1`。后端 CORS 白名单目前只有：
+UUID 文章的浏览量、反馈和临时文件箱默认请求 https://api.sunrise1024.top/api/v1。原后端 CORS 白名单目前只有：
 
 - `https://blog.sunrise1024.top`
 - `http://localhost:12002`
@@ -121,6 +121,7 @@ src/
 ├─ content.config.ts         # 文章 frontmatter Zod schema
 ├─ content/posts/*.md        # 97 篇迁移文章（文件名为源站 uuid）
 ├─ data/navigationBar.json   # 导航中心 369 个站点（从原 Nuxt 站迁移）
+├─ scripts/blog.js           # 主题切换、回到顶部、代码复制/语言标签、图片大图预览、移动端菜单
 ├─ layouts/BaseLayout.astro  # <head> SEO/canonical/og/JSON-LD + 全局脚本
 ├─ components/
 │  ├─ SiteHeader.astro       # 顶部导航（7 个入口 + 搜索/RSS/主题/移动端菜单）
@@ -145,7 +146,6 @@ src/
 ├─ utils/{posts,tags,date,url}.ts
 └─ styles/global.css         # 全站样式（含主题切换扩散动画、代码复制、大图预览等）
 public/
-├─ blog.js                   # 主题切换、回到顶部、代码复制/语言标签、图片大图预览、移动端菜单
 ├─ images/posts/<uuid>/      # 66 张正文图片（已本地化）
 ├─ images/default-avatar.webp, images/covers/category-305.svg
 ├─ og-cover.png              # 1200×630 默认分享图
@@ -158,10 +158,10 @@ README.md / WRITING.md       # 项目说明 / 写文章指南
 需要注意的行为：
 
 - `src/consts.ts` 的 `SITE_URL` 与 `astro.config.mjs` 的 `site` 默认都是 `https://blog.sunrise1024.top`；可用环境变量 `SITE_URL` 覆盖。
-- `BUILD_TIME` 在构建时生成，页脚显示「更新于 YYYY-MM-DD HH:mm」（北京时间），RSS 的 `<lastBuildDate>` 同源；`/blog.js?v=<构建毫秒时间戳>` 做缓存破坏。
+- `BUILD_TIME` 在构建时生成，页脚显示「更新于 YYYY-MM-DD HH:mm」（北京时间），接近页脚时读取 `build.json`。RSS 使用文章中最新的发布或更新时间，脚本和样式使用内容哈希。
 - 文章 `category` 是源站多分类用逗号拼接的字符串（如 `"运维,数据库,mysql"`），没有拆成多值。
-- 源站旧 URL 与新 URL 不同：`/article/<uuid>` → `/posts/<uuid>/`，`/blog/<n>` → `/posts/page/<n>/`（第 1 页 `/posts/`），`/tag/<name>` → `/tags/<slug>/`；**目前还没有做 301 重定向**（见 §5）。
-- 浏览量/反馈/临时文件箱依赖 `https://api.sunrise1024.top/api/v1`（源站 Rust 后端，还在旧服务器 `122.51.231.16` 上运行）；如果以后换/停后端，需要同步改 `src/consts.ts` 的 `API_BASE` 以及 `src/pages/posts/[...slug].astro`、`src/pages/clipboard.astro` 里硬编码的地址。
+- 已生成旧链接静态跳转页。HTTP 301 规则见 README，需在 Caddy 启用。
+- 构建时读取 PUBLIC_API_BASE。新文章默认静态发布，无需注册后端记录。
 
 ---
 
@@ -172,7 +172,7 @@ README.md / WRITING.md       # 项目说明 / 写文章指南
 | 记录 | 当前值 | 说明 |
 | --- | --- | --- |
 | `sunrise1024.top`（A） | `175.27.135.250` | Caddy 网关；代理到旧 Nuxt `web_nuxt:3000`，**不要动** |
-| `blog.sunrise1024.top`（A） | `122.51.231.16` ⚠️ | **待在 DNSPod 改成 `175.27.135.250`** |
+| `blog.sunrise1024.top`（A） | `175.27.135.250` | 已切换，HTTPS 正常 |
 | `api.sunrise1024.top`（A） | `122.51.231.16` | Rust 后端 API（保留） |
 | `umami.sunrise1024.top`（A） | `122.51.231.16` | Umami 统计（保留） |
 
@@ -193,7 +193,7 @@ docker exec caddy caddy reload --config /etc/caddy/Caddyfile
 docker restart caddy
 ```
 
-- Caddy 自动申请 Let's Encrypt 证书；`blog` 证书当前因 DNS 仍指旧机而验证失败（日志里有 `acme` 报错，不影响其他站点）。DNS 切换到本机后执行一次 `docker exec caddy caddy reload --config /etc/caddy/Caddyfile` 触发重新申请。
+- Caddy 已签发博客域名的 Let’s Encrypt 证书。
 - 同机还跑着旧 Nuxt（容器 `web_nuxt`，`restart=always`，Caddyfile 里 `sunrise1024.top` 反代它）、cesium/mavlink/tools 等站点；不要动这些。
 - 备份：`/root/caddy-backup-20261218-160310` 等。
 
@@ -208,28 +208,20 @@ docker restart caddy
   - `web-server`（Rust 后端，`api.sunrise1024.top`）**保持运行**——新站浏览量/反馈/临时文件箱依赖它。
   - `web_nuxt`（旧 Nuxt 前端）：已 `docker stop` 并 `restart=no`（回滚：`docker update --restart=always web_nuxt && docker start web_nuxt`）。
   - `postgres`、`emqx`、`umami-app`、nacos 等其他服务不要动。
-- DNS 切到 Caddy 并验证后，可以把这台机上的 `blog.conf` 下线（例如改名/移到备份），并 `systemctl disable --now certbot.timer`（可选）；但 `api`/`umami` 的 nginx 配置和后端容器必须保留。
+- 只有在新站 HTTPS 验证通过后才考虑停用旧站。保留 API、Umami 及其证书续期。
 
 ### 3.4 GitHub Actions 部署与密钥
 
-- Workflow：`.github/workflows/deploy.yml`
-  - 默认值：`SITE_URL=https://blog.sunrise1024.top`、`DEPLOY_HOST=175.27.135.250`、`DEPLOY_PORT=22`、`DEPLOY_USER=root`、`DEPLOY_PATH=/home/docker/caddy/www/sunrise-blog`。
-  - 可用仓库 Variables 覆盖：`SITE_URL`、`BASE_PATH`、`DEPLOY_HOST`、`DEPLOY_PORT`、`DEPLOY_USER`、`DEPLOY_PATH`。
-  - 必需 Secret：`DEPLOY_SSH_KEY`（SSH 私钥；已配置在仓库里）。
-- 部署密钥：
-  - 旧电脑本地文件：`C:\Users\hover\.ssh\sunrise_blog_deploy`（private）+ `.pub`；公钥已加入 Caddy 服务器和旧服务器的 `/root/.ssh/authorized_keys`。
-  - **不要把私钥提交到仓库**；新电脑写文章只需要 GitHub 权限，不需要这把部署私钥。
-  - 如需轮换密钥：`ssh-keygen -t ed25519 -f newkey -N ""` → 把 `.pub` 内容追加到上面服务器的 `/root/.ssh/authorized_keys` → `gh secret set DEPLOY_SSH_KEY --repo Sunrisies/sunrise-blog < newkey`。
-- 部署流程：rsync 到服务器 `${DEPLOY_PATH}.next/` → 在服务器上 `chmod -R a+rX` → 删除 `.prev` 并把当前目录改名为 `.prev` → 把 `.next` 改名为当前目录 → curl 校验首页 200。
-- 部署耗时提示：首次/每次完整部署约 18MB，从 GitHub runner 跨境上传约 8 分钟；如果先手动在服务器把当前目录硬链接成 `.next`（`rm -rf PATH.next && cp -al PATH PATH.next`），配合 rsync `--checksum` 只传变化文件，几十秒即可。目前这一步还没写进 workflow，可后续优化。
+- Workflow：`.github/workflows/deploy.yml`。部署账号已改为 `blog-deploy`，版本目录已经配置。更换服务器时参见 [README](./README.md#旧部署首次迁移)。
+- 部署使用独立版本目录，原子替换 current 链接，保留 previous。先校验服务器站点入口，再经公网核对提交号和首页。
 
 ---
 
-## 4. 当前线上状态（2026-12-19）
+## 4. DNS 切换前的部署记录（历史参考）
 
 - 最新 commit：`af0c35f`（已推送，Action run `50464346498` success），Caddy 服务器上的静态文件已是该版本（页脚构建时间 `16:17`）。
-- 由于 DNS 未切，当前 `https://blog.sunrise1024.top` 实际由旧服务器 `122.51.231.16` 的 nginx 提供；为了让新功能立即可见，已把同一份构建同步到旧服务器 `/home/www/sunrise-blog`（页脚时间 `16:08`）。
-- 在 DNS 切换前，如果推送新文章：Action 只会更新 Caddy 服务器上的文件，`blog.sunrise1024.top` 看到的仍是旧服务器旧版本。所以**尽快改 DNS**；或者临时手动把新 `dist/` 同步到旧服务器 `/home/www/sunrise-blog`。
+- 当时旧服务器也同步过静态文件。以下旧机操作仅供历史参考，不用于当前发布。
+
 
 手动同步旧服务器的临时做法（旧电脑上）：
 
@@ -251,16 +243,13 @@ ssh root@122.51.231.16 '
 
 ## 5. 待办 / 已知缺口
 
-1. **DNS 切换（必须）**：DNSPod 把 `blog` A 记录从 `122.51.231.16` 改成 `175.27.135.250`。改完：
-   - `docker exec caddy caddy reload --config /etc/caddy/Caddyfile` 触发签证书；
-   - 验证 `curl -I https://blog.sunrise1024.top/`（应看到 Caddy/HTTP 2、证书 Let's Encrypt 有效）；
-   - 下线旧服务器 `server/blog.conf`（改名移到备份）、可选停 `certbot.timer`；保留 `api/umami` 和 `web-server`。
-2. **旧 URL 301 兼容**：`/article/<uuid>` → `/posts/<uuid>/`、`/blog/<n>` → `/posts/page/<n>/`（1→`/posts/`）、`/tag/<name>` → `/tags/<slug>/`。可在 Caddy（和旧 nginx 过渡期）加 redirect；标签需注意 `vue.js`→`vue-js` 等 slug 映射。
+1. **证书续期**。保留原 API 和 Umami 所需的服务与证书续期。
+2. **旧 URL 兼容**。静态跳转已生成，按 README 加载 301 规则并抽测。
 3. **首页/列表增强**：首页目前只有 3 篇最近文章（原站 12 篇卡片，含摘要/标签/日期 + 侧栏资料卡/标签云/句子轮播）；文章列表暂无分类/标签筛选（原站有下拉筛选，9 篇/页，且分类是多值逗号串需要拆分）。
 4. **代码块**：缺行号、超 18 行折叠、文件名标签（现已有复制 + 语言标签）。
 5. **临时文件箱**：仅支持免登录文本与文本文件（原站登录后支持图片/音频/视频 ≤100MB）。
 6. **本地预览 CORS**：见 §1 末尾。
-7. **小项**：sitemap 目前包含 `noindex` 的 `/search/`、`/clipboard/`（可在 `astro.config.mjs` 的 `sitemap.filter` 排除）；相关文章/搜索卡片未显示浏览量；没有 `/admin` 后台（静态站，用 Git 管理内容）。
+7. **小项**。相关文章和搜索卡片未显示浏览量，内容通过 Git 管理。
 8. **`.backup/` 目录**：只在旧电脑本地存在（已被 `.gitignore` 忽略，不在 GitHub 上）。里面有源站原始 API JSON（`list100.json`、`articles/`）、迁移前旧演示文章、`import-manifest.json`、旧 nginx 配置备份等；需要可单独拷贝。换电脑不依赖它，仓库里已包含全部 97 篇文章和图片。
 
 ---

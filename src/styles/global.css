@@ -940,6 +940,20 @@ html.lightbox-open {
   text-align: center;
 }
 
+.prose .mermaid-figure img {
+  width: 100%;
+  margin: 0;
+}
+
+.prose .diagram-dark,
+:root[data-theme="dark"] .prose .diagram-neutral {
+  display: none;
+}
+
+:root[data-theme="dark"] .prose .diagram-dark {
+  display: block;
+}
+
 .mermaid-figure svg {
   max-width: 100%;
   height: auto;
@@ -1872,16 +1886,7 @@ html:active-view-transition-type(theme)[data-theme="light"]::view-transition-new
   transition: opacity 150ms ease, transform 150ms ease;
 }
 
-html.is-leaving .site-header,
-html.is-leaving .page,
-html.is-leaving .post-page,
-html.is-leaving .tags-page,
-html.is-leaving .about-page,
-html.is-leaving .home-page,
-html.is-leaving .site-footer {
-  opacity: 0;
-  transform: translateY(-6px);
-}
+.footer-build[hidden] + .footer-dot { display: none; }
 
 @media (max-width: 640px) {
   .home-page {

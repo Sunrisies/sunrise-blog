@@ -1,4 +1,8 @@
 const TAG_SLUGS: Record<string, string> = {
+  "c++": "cpp",
+  "c#": "csharp",
+  "C++": "cpp",
+  "C#": "csharp",
   React: "react",
   TypeScript: "typescript",
   CSS: "css",
@@ -22,7 +26,7 @@ const TAG_DESCRIPTIONS: Record<string, string> = {
 
 export function tagToSlug(tag: string): string {
   const mapped = TAG_SLUGS[tag];
-  if (mapped) return mapped;
+  if (Object.hasOwn(TAG_SLUGS, tag)) return mapped;
   return (
     tag
       .trim()

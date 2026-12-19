@@ -26,3 +26,30 @@ export function getReadingTime(post: Post): number {
 export function getPostPath(post: Post): string {
   return `/posts/${post.id}/`;
 }
+
+export function getBackendUuid(post: Post): string | undefined {
+  return post.data.backendUuid ?? (/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(post.id) ? post.id : undefined);
+}
+
+// Build the inverted index once per collection. Keep date order for equal scores.
+export function getRelatedPosts(posts: Post[]) {
+  const index = new Map<string, Post[]>();
+  const keys = (post: Post) => [`category:${post.data.category}`, ...post.data.tags.map(tag => `tag:${tag}`)];
+  for (const post of posts) {
+    for (const key of keys(post)) {
+      if (!index.has(key)) index.set(key, []);
+      index.get(key)!.push(post);
+    }
+  }
+  return (post: Post) => {
+    const scores = new Map<Post, number>();
+    for (const key of keys(post)) {
+      for (const other of index.get(key) ?? []) {
+        if (other === post) continue;
+        scores.set(other, (scores.get(other) ?? 0) + (key.startsWith("tag:") ? 3 : 1));
+      }
+    }
+    return [...scores.keys()].sort((a, b) => scores.get(b)! - scores.get(a)!
+      || b.data.pubDate.getTime() - a.data.pubDate.getTime()).slice(0, 4);
+  };
+}

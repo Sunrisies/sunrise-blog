@@ -1,30 +1,7 @@
 ---
 import BaseLayout from "../../layouts/BaseLayout.astro";
-import { getCollection } from "astro:content";
-import { getPostPath, getReadingTime, sortPosts } from "../../utils/posts";
 import { SITE_TITLE } from "../../consts";
-
-const allPosts = sortPosts(await getCollection("posts"));
-const plainText = (markdown: string) =>
-  markdown
-    .replace(/```[\s\S]*?```/g, " ")
-    .replace(/!\[[^\]]*\]\([^)]*\)/g, " ")
-    .replace(/\[([^\]]*)\]\([^)]*\)/g, "$1")
-    .replace(/<[^>]+>/g, " ")
-    .replace(/[#>*_`~|]/g, " ")
-    .replace(/\s+/g, " ")
-    .trim();
-
-const index = allPosts.map((post) => ({
-  t: post.data.title,
-  d: post.data.description,
-  c: post.data.category,
-  tags: post.data.tags,
-  date: post.data.pubDate.toISOString().slice(0, 10),
-  rt: getReadingTime(post),
-  u: getPostPath(post),
-  x: plainText(post.body ?? "").slice(0, 12000),
-}));
+import { withBase } from "../../utils/url";
 ---
 <BaseLayout title={`搜索文章 | ${SITE_TITLE}`} description="搜索朝阳的码农札记的文章。" active="search" noindex>
   <main class="page search-page">
@@ -37,7 +14,7 @@ const index = allPosts.map((post) => ({
       <p class="page-desc">输入关键词，搜索文章标题、摘要与正文。</p>
     </header>
 
-    <form id="search-form" class="search-form" role="search" aria-label="搜索文章">
+    <form id="search-form" data-index={withBase("/search/index.json")} class="search-form" role="search" aria-label="搜索文章">
       <input
         id="search-input"
         class="search-input"
@@ -55,39 +32,47 @@ const index = allPosts.map((post) => ({
     <div id="search-results" class="search-results" aria-live="polite"></div>
   </main>
 
-  <script type="application/json" id="search-index" set:html={JSON.stringify(index)}></script>
   <script is:inline>
     (() => {
-      const dataEl = document.getElementById("search-index");
       const form = document.getElementById("search-form");
       const input = document.getElementById("search-input");
       const statusEl = document.getElementById("search-status");
       const resultsEl = document.getElementById("search-results");
-      if (!dataEl || !form || !input || !statusEl || !resultsEl) return;
-      let posts = [];
-      try {
-        posts = JSON.parse(dataEl.textContent || "[]");
-      } catch {
-        posts = [];
-      }
+      if (!form || !input || !statusEl || !resultsEl) return;
+      let indexRequest;
+      let revision = 0;
       const escapeHtml = (value) =>
         String(value).replace(/[&<>"']/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch]));
       const escapeRegExp = (value) => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
       const mark = (text, terms) => {
-        let html = escapeHtml(text);
-        for (const term of terms) {
-          if (term.length < 2) continue;
-          html = html.replace(new RegExp(escapeRegExp(escapeHtml(term)), "gi"), (m) => `<mark>${m}</mark>`);
-        }
-        return html;
+        const patterns = terms.filter(t => t.length >= 2).map(escapeRegExp);
+        if (!patterns.length) return escapeHtml(text);
+        return text.split(new RegExp('(' + patterns.join('|') + ')', 'gi'))
+          .map((part, i) => i % 2 ? `<mark>${escapeHtml(part)}</mark>` : escapeHtml(part)).join("");
       };
-      const render = (query) => {
+      const render = async (query) => {
+        const current = ++revision;
+        resultsEl.replaceChildren();
         const q = query.trim();
         if (!q) {
           statusEl.textContent = "输入关键词开始搜索。";
-          resultsEl.innerHTML = "";
           return;
         }
+        statusEl.textContent = "正在搜索…";
+        let posts;
+        try {
+          indexRequest ??= fetch(form.dataset.index).then(response => {
+            if (!response.ok) throw new Error("index");
+            return response.json();
+          });
+          posts = await indexRequest;
+        } catch {
+          if (current !== revision) return;
+          indexRequest = undefined;
+          statusEl.textContent = "搜索索引加载失败，请重新搜索。";
+          return;
+        }
+        if (current !== revision) return;
         const terms = q.toLowerCase().split(/\s+/).filter(Boolean);
         const lq = q.toLowerCase();
         const matches = [];
@@ -104,10 +89,10 @@ const index = allPosts.map((post) => ({
         matches.sort((a, b) => b.score - a.score || (a.post.date < b.post.date ? 1 : -1));
         statusEl.textContent = matches.length > 0 ? `找到 ${matches.length} 篇文章` : "没有找到匹配文章，换个关键词试试。";
         resultsEl.innerHTML = matches
-          .slice(0, 50)
           .map(({ post }) => {
-            const excerpt = post.x ? post.x.slice(0, 140) : post.d;
-            return `<a class="search-result" href="${post.u}">
+            const start = Math.max(0, post.x.toLowerCase().indexOf(terms[0]) - 40);
+            const excerpt = post.x ? (start ? "…" : "") + post.x.slice(start, start + 140) : post.d;
+            return `<a class="search-result" href="${escapeHtml(post.u)}">
               <h2 class="search-result-title">${mark(post.t, terms)}</h2>
               <p class="search-result-desc">${mark(excerpt, terms)}</p>
               <p class="search-result-meta">${escapeHtml(post.c)} · ${escapeHtml(post.date)} · 约 ${post.rt} 分钟</p>

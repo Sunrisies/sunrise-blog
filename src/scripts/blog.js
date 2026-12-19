@@ -193,7 +193,7 @@
       if (lastFocus && typeof lastFocus.focus === "function") lastFocus.focus();
     };
     const openLightbox = (img) => {
-      preview.src = img.currentSrc || img.src;
+      preview.src = img.dataset.original || img.currentSrc || img.src;
       preview.alt = img.alt && img.alt !== "image.png" ? img.alt : "图片预览";
       lightbox.classList.add("is-open");
       root.classList.add("lightbox-open");
@@ -249,45 +249,30 @@
     });
   }
 
-  window.addEventListener("pageshow", () => {
-    root.classList.remove("is-leaving");
-  });
-
-  document.addEventListener("click", (event) => {
-    if (
-      event.defaultPrevented ||
-      event.button !== 0 ||
-      event.metaKey ||
-      event.ctrlKey ||
-      event.shiftKey ||
-      event.altKey
-    ) {
-      return;
+  const stamp = document.querySelector("[data-build-url]");
+  if (stamp) {
+    const load = async () => {
+      try {
+        const response = await fetch(stamp.dataset.buildUrl, { cache: "no-cache" });
+        if (!response.ok) return;
+        const { date, text } = await response.json();
+        stamp.dateTime = date;
+        stamp.textContent = `更新于 ${text}`;
+        stamp.hidden = false;
+      } catch {
+        // Offline browsing should still work.
+      }
+    };
+    if ("IntersectionObserver" in window) {
+      const observer = new IntersectionObserver(([entry]) => {
+        if (!entry.isIntersecting) return;
+        observer.disconnect();
+        void load();
+      }, { rootMargin: "300px" });
+      // The timestamp itself is hidden until loaded. Observe its visible container.
+      observer.observe(stamp.parentElement);
+    } else {
+      void load();
     }
-
-    const link = event.target.closest("a[href]");
-    if (!link || link.target === "_blank" || link.hasAttribute("download")) return;
-
-    const href = link.getAttribute("href");
-    if (
-      !href ||
-      href.startsWith("#") ||
-      href.startsWith("mailto:") ||
-      href.startsWith("tel:") ||
-      href.startsWith("javascript:")
-    ) {
-      return;
-    }
-
-    const url = new URL(link.href, location.href);
-    if (url.protocol !== "file:" && url.origin !== location.origin) return;
-    if (url.pathname === location.pathname && url.search === location.search) return;
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-
-    event.preventDefault();
-    root.classList.add("is-leaving");
-    window.setTimeout(() => {
-      window.location.href = link.href;
-    }, 160);
-  });
+  }
 })();

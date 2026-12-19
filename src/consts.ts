@@ -14,7 +14,7 @@ export const SITE_KEYWORDS = [
   "最佳实践",
 ];
 export const SITE_URL = "https://blog.sunrise1024.top";
-export const API_BASE = "https://api.sunrise1024.top/api/v1";
+export const API_BASE = (import.meta.env.PUBLIC_API_BASE || "https://api.sunrise1024.top/api/v1").replace(/\/+$/, "");
 export const SITE_OG_IMAGE = "/og-cover.png";
 export const SITE_FAVICON = "/favicon.ico";
 export const SITE_AUTHOR = {

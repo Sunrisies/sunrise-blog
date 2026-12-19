@@ -3,7 +3,7 @@ import { getCollection } from "astro:content";
 import { marked } from "marked";
 import { getPostPath, sortPosts } from "../utils/posts";
 import { withBase } from "../utils/url";
-import { SITE_AUTHOR, SITE_DESCRIPTION, SITE_OG_IMAGE, SITE_TAGLINE, SITE_TITLE, SITE_URL, BUILD_TIME } from "../consts";
+import { SITE_AUTHOR, SITE_DESCRIPTION, SITE_OG_IMAGE, SITE_TAGLINE, SITE_TITLE, SITE_URL } from "../consts";
 
 const escapeXml = (value: string) =>
   value
@@ -15,12 +15,15 @@ const escapeXml = (value: string) =>
 
 const toAbsoluteHtml = (html: string, siteUrl: string) =>
   html
-    .replace(/(src|href)="\/(?!\/)/g, `$1="${siteUrl}/`)
+    .replace(/(src|href)="\/(?!\/)/g, `$1="${siteUrl}${withBase("/")}`)
     .replaceAll("]]>", "]]]]><![CDATA[>");
 
 export const GET: APIRoute = async ({ site }) => {
   const posts = sortPosts(await getCollection("posts"));
   const siteUrl = (site?.toString() ?? SITE_URL).replace(/\/$/, "");
+  const lastChange = Math.max(0, ...posts.flatMap(({ data }) => [
+    data.pubDate.getTime(), data.updatedDate?.getTime() ?? 0,
+  ]));
   const items = posts
     .map((post) => {
       const link = `${siteUrl}${withBase(getPostPath(post))}`;
@@ -44,15 +47,15 @@ export const GET: APIRoute = async ({ site }) => {
 <rss version="2.0" xmlns:content="http://purl.org/rss/1.0/modules/content/">
   <channel>
     <title>${SITE_TITLE}</title>
-    <link>${siteUrl}</link>
+    <link>${siteUrl}${withBase("/")}</link>
     <description>${escapeXml(SITE_DESCRIPTION)}</description>
     <language>zh-CN</language>
     <managingEditor>${SITE_AUTHOR.email} (${SITE_AUTHOR.name})</managingEditor>
-    <lastBuildDate>${BUILD_TIME.toUTCString()}</lastBuildDate>
+    ${lastChange ? `<lastBuildDate>${new Date(lastChange).toUTCString()}</lastBuildDate>` : ""}
     <image>
       <url>${siteUrl}${withBase(SITE_OG_IMAGE)}</url>
       <title>${SITE_TITLE} | ${SITE_TAGLINE}</title>
-      <link>${siteUrl}</link>
+      <link>${siteUrl}${withBase("/")}</link>
     </image>
 ${items}
   </channel>

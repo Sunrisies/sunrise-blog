@@ -5,15 +5,16 @@ import { glob } from "astro/loaders";
 const posts = defineCollection({
   loader: glob({ pattern: "**/*.md", base: "./src/content/posts" }),
   schema: z.object({
-    title: z.string(),
-    description: z.string(),
+    backendUuid: z.uuid().optional(),
+    title: z.string().trim().min(1),
+    description: z.string().trim().min(1),
     pubDate: z.coerce.date(),
     updatedDate: z.coerce.date().optional(),
-    category: z.string().default("随笔"),
-    tags: z.array(z.string()).default([]),
-    author: z.string().optional(),
-    cover: z.string().optional(),
-    readingTime: z.number().optional(),
+    category: z.string().trim().min(1).default("随笔"),
+    tags: z.array(z.string().trim().min(1)).refine(tags => new Set(tags).size === tags.length, "标签重复").default([]),
+    author: z.string().trim().min(1).optional(),
+    cover: z.string().trim().min(1).optional(),
+    readingTime: z.number().positive().optional(),
   }),
 });
 

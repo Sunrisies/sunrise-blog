@@ -17,6 +17,14 @@ export async function getStaticPaths() {
       tagMap.set(tag, list);
     }
   }
+  const owners = new Map<string, string>();
+  for (const tag of tagMap.keys()) {
+    const slug = tagToSlug(tag);
+    if (owners.has(slug)) {
+      throw new Error(`标签「${owners.get(slug)}」与「${tag}」路径冲突 /tags/${slug}/，请在 src/utils/tags.ts 指定独立路径`);
+    }
+    owners.set(slug, tag);
+  }
   return [...tagMap.entries()].map(([tag, tagPosts]) => ({
     params: { tag: tagToSlug(tag) },
     props: { tag, posts: sortPosts(tagPosts) },

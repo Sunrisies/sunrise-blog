@@ -13,7 +13,7 @@ const { posts } = Astro.props;
 <ul class="post-list">
   {posts.map((post) => (
     <li>
-      <a class="post-row" href={withBase(getPostPath(post))}>
+      <a data-astro-prefetch class="post-row" href={withBase(getPostPath(post))}>
         <h3 class="post-title">{post.data.title}</h3>
         <p class="post-meta">
           <time datetime={post.data.pubDate.toISOString()}>{formatShortDate(post.data.pubDate)}</time>

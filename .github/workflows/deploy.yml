@@ -5,23 +5,31 @@ on:
     branches: [main]
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 concurrency:
   group: deploy-blog
   cancel-in-progress: false
 
 jobs:
   build-and-deploy:
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     env:
       SITE_URL: ${{ vars.SITE_URL || 'https://blog.sunrise1024.top' }}
+      PUBLIC_API_BASE: ${{ vars.PUBLIC_API_BASE }}
       BASE_PATH: ${{ vars.BASE_PATH || '/' }}
       DEPLOY_HOST: ${{ vars.DEPLOY_HOST || '175.27.135.250' }}
       DEPLOY_PORT: ${{ vars.DEPLOY_PORT || '22' }}
-      DEPLOY_USER: ${{ vars.DEPLOY_USER || 'root' }}
+      DEPLOY_USER: blog-deploy
       DEPLOY_PATH: ${{ vars.DEPLOY_PATH || '/home/docker/caddy/www/sunrise-blog' }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          persist-credentials: false
 
       - name: Setup pnpm
         uses: pnpm/action-setup@v4
@@ -37,45 +45,65 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
-      - name: Type check
-        run: pnpm run check
+      - name: Cache generated images and diagrams
+        uses: actions/cache@v4
+        with:
+          path: node_modules/.cache/sunrise
+          key: media-${{ runner.os }}-${{ hashFiles('scripts/images.mjs', 'scripts/diagrams.mjs', 'pnpm-lock.yaml') }}-${{ hashFiles('public/images/posts/**', 'src/content/posts/**') }}
+          restore-keys: |
+            media-${{ runner.os }}-${{ hashFiles('scripts/images.mjs', 'scripts/diagrams.mjs', 'pnpm-lock.yaml') }}-
 
-      - name: Build
-        run: pnpm run build
+      - name: Test subdirectory build
+        if: github.event_name == 'workflow_dispatch'
+        run: BASE_PATH=/blog/ pnpm build && BASE_PATH=/blog/ pnpm verify
+
+      - name: Check, build and verify
+        run: pnpm test
 
       - name: Configure SSH
         env:
           DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          DEPLOY_KNOWN_HOSTS: ${{ vars.DEPLOY_KNOWN_HOSTS }}
         run: |
           set -euo pipefail
-          if [ -z "${DEPLOY_SSH_KEY:-}" ]; then
-            echo "::error::缺少 GitHub Secret：DEPLOY_SSH_KEY"
-            exit 1
-          fi
+          : "${DEPLOY_SSH_KEY:?Missing deployment key}"
+          [[ "$DEPLOY_USER" =~ ^[a-z_][a-z0-9_-]*$ && "$DEPLOY_USER" != root ]]
+          [[ "$DEPLOY_PATH" =~ ^(/[a-zA-Z0-9_-]+)+$ ]]
+          [[ "$DEPLOY_HOST" =~ ^[a-zA-Z0-9.-]+$ && "$DEPLOY_PORT" =~ ^[0-9]+$ ]]
           install -m 700 -d ~/.ssh
+          umask 077
           printf '%s\n' "$DEPLOY_SSH_KEY" > ~/.ssh/deploy_key
-          chmod 600 ~/.ssh/deploy_key
-          ssh-keyscan -p "$DEPLOY_PORT" -H "$DEPLOY_HOST" > ~/.ssh/known_hosts
-          chmod 600 ~/.ssh/known_hosts
+          if [[ -n "$DEPLOY_KNOWN_HOSTS" ]]; then
+            printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          else
+            cp .github/deploy_known_hosts ~/.ssh/known_hosts
+          fi
 
-      - name: Deploy static site
+      - name: Publish verified release
         run: |
           set -euo pipefail
-          SSH_OPTS=(-i "$HOME/.ssh/deploy_key" -p "$DEPLOY_PORT" -o BatchMode=yes -o StrictHostKeyChecking=yes)
+          ssh_opts=(-i "$HOME/.ssh/deploy_key" -p "$DEPLOY_PORT" -o BatchMode=yes -o StrictHostKeyChecking=yes -o IdentitiesOnly=yes)
+          host="$DEPLOY_USER@$DEPLOY_HOST"
+          releases="${DEPLOY_PATH}.releases"
+          release="release-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          printf '%s\n' "$GITHUB_SHA" > dist/version.txt
+          ssh "${ssh_opts[@]}" "$host" "test -L '$DEPLOY_PATH' && test '$DEPLOY_PATH' -ef '$releases/current' && cd '$releases' && mkdir '$release'"
+          rsync -rtpcz --copy-dest="$releases/current" --chmod=Du=rwx,Dgo=rx,Fu=rw,Fgo=r -e "ssh ${ssh_opts[*]}" dist/ "$host:$releases/$release/"
+          ssh "${ssh_opts[@]}" "$host" "cd '$releases' && python3 - '$release' '$GITHUB_SHA' '$DEPLOY_PATH'" < scripts/activate.py
 
-          # 1) 先同步到临时目录，避免同步过程中线上文件不完整
-          rsync -azc --delete --no-owner --no-group -e "ssh ${SSH_OPTS[*]}" dist/ "${DEPLOY_USER}@${DEPLOY_HOST}:${DEPLOY_PATH}.next/"
-
-          # 2) 在服务器上原子切换目录，保留上一版为 .prev
-          ssh "${SSH_OPTS[@]}" "${DEPLOY_USER}@${DEPLOY_HOST}" "set -euo pipefail
-            chmod -R a+rX '${DEPLOY_PATH}.next'
-            rm -rf '${DEPLOY_PATH}.prev'
-            if [ -d '${DEPLOY_PATH}' ]; then mv '${DEPLOY_PATH}' '${DEPLOY_PATH}.prev'; fi
-            mv '${DEPLOY_PATH}.next' '${DEPLOY_PATH}'"
-
-      - name: Verify site
+      - name: Verify public release
         run: |
           set -euo pipefail
-          code="$(curl -sS -o /dev/null -m 20 -w '%{http_code}' "${SITE_URL}/")"
-          echo "https 状态码: ${code}"
-          [ "${code}" = "200" ]
+          url="${SITE_URL%/}/${BASE_PATH#/}"
+          url="${url%/}/"
+          for attempt in 1 2 3; do
+            if revision=$(curl -fsS --connect-timeout 6 --max-time 15 "${url}version.txt?run=$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT") &&
+               [[ "$revision" == "$GITHUB_SHA" ]] &&
+               curl -fsS --connect-timeout 6 --max-time 15 --compressed "${url}?run=$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" | cmp - dist/index.html; then
+              echo "Published $GITHUB_SHA to $url" >> "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+            sleep 4
+          done
+          echo "::error::Public version or homepage does not match this build"
+          exit 1

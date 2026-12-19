@@ -81,7 +81,6 @@ const categories = [...grouped.entries()]
                   target="_blank"
                   rel="noopener noreferrer"
                   data-nav-item
-                  data-search={`${item.name} ${item.description}`.toLowerCase()}
                 >
                   <span class="nav-card-avatar" aria-hidden="true">{item.name.trim().slice(0, 1).toUpperCase()}</span>
                   <span class="nav-card-body">
@@ -104,14 +103,16 @@ const categories = [...grouped.entries()]
       const statusEl = document.getElementById("nav-search-status");
       const emptyEl = document.getElementById("nav-empty");
       if (!input) return;
-      const items = Array.from(document.querySelectorAll("[data-nav-item]"));
+      const items = Array.from(document.querySelectorAll("[data-nav-item]"), item => ({
+        item,
+        haystack: Array.from(item.querySelector(".nav-card-body").children, el => el.textContent).join(" ").toLowerCase(),
+      }));
       const sections = Array.from(document.querySelectorAll("[data-nav-category]"));
       const filter = () => {
         const q = input.value.trim().toLowerCase();
         const terms = q.split(/\s+/).filter(Boolean);
         let visibleCount = 0;
-        for (const item of items) {
-          const haystack = item.getAttribute("data-search") || "";
+        for (const { item, haystack } of items) {
           const show = terms.every((term) => haystack.includes(term));
           item.hidden = !show;
           if (show) visibleCount++;
@@ -131,6 +132,7 @@ const categories = [...grouped.entries()]
 </BaseLayout>
 
 <style>
+  [data-nav-item][hidden], [data-nav-category][hidden] { display: none; }
   .nav-toolbar {
     display: flex;
     flex-wrap: wrap;
