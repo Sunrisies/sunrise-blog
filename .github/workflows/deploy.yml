@@ -15,10 +15,10 @@ jobs:
     env:
       SITE_URL: ${{ vars.SITE_URL || 'https://blog.sunrise1024.top' }}
       BASE_PATH: ${{ vars.BASE_PATH || '/' }}
-      DEPLOY_HOST: ${{ vars.DEPLOY_HOST || '122.51.231.16' }}
+      DEPLOY_HOST: ${{ vars.DEPLOY_HOST || '175.27.135.250' }}
       DEPLOY_PORT: ${{ vars.DEPLOY_PORT || '22' }}
       DEPLOY_USER: ${{ vars.DEPLOY_USER || 'root' }}
-      DEPLOY_PATH: ${{ vars.DEPLOY_PATH || '/home/www/sunrise-blog' }}
+      DEPLOY_PATH: ${{ vars.DEPLOY_PATH || '/home/docker/caddy/www/sunrise-blog' }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4

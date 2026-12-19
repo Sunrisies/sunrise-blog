@@ -38,14 +38,14 @@ pnpm preview
 1. `pnpm install --frozen-lockfile`
 2. `pnpm run check`
 3. `pnpm run build`（`SITE_URL` 默认 `https://blog.sunrise1024.top`）
-4. rsync 同步 `dist/` 到服务器 `/home/www/sunrise-blog`，并在服务器上原子切换目录（保留上一版为 `.prev`）
+4. rsync 同步 `dist/` 到服务器 `/home/docker/caddy/www/sunrise-blog`，并在服务器上原子切换目录（保留上一版为 `.prev`）
 5. 校验线上首页返回 200
 
 需要在 GitHub 仓库的 **Settings → Secrets and variables → Actions** 中配置：
 
 - Secret：`DEPLOY_SSH_KEY`（部署私钥，对应公钥已加入服务器 `root` 的 `authorized_keys`）
 
-可选 Variables（不填则用默认值）：`SITE_URL`、`BASE_PATH`、`DEPLOY_HOST`（`122.51.231.16`）、`DEPLOY_PORT`（`22`）、`DEPLOY_USER`（`root`）、`DEPLOY_PATH`（`/home/www/sunrise-blog`）。
+可选 Variables（不填则用默认值）：`SITE_URL`、`BASE_PATH`、`DEPLOY_HOST`（`175.27.135.250`）、`DEPLOY_PORT`（`22`）、`DEPLOY_USER`（`root`）、`DEPLOY_PATH`（`/home/docker/caddy/www/sunrise-blog`）。
 
 ## 写文章
 

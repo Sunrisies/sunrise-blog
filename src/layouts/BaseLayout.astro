@@ -2,6 +2,7 @@
 import "../styles/global.css";
 import SiteHeader from "../components/SiteHeader.astro";
 import SiteFooter from "../components/SiteFooter.astro";
+import BackToTop from "../components/BackToTop.astro";
 import { withBase } from "../utils/url";
 import {
   SITE_AUTHOR,
@@ -109,6 +110,7 @@ const structuredData = JSON.stringify([organization, ...jsonLd]).replace(/</g, "
     <SiteHeader active={active} />
     <slot />
     <SiteFooter />
+    <BackToTop />
     <script is:inline src={withBase("/blog.js")}></script>
   </body>
 </html>
