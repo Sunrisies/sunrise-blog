@@ -7,7 +7,7 @@ import { getBackendUuid, getPostPath, getReadingTime, sortPosts, getRelatedPosts
 import { formatLongDate, formatShortDate } from "../../utils/date";
 import { tagToSlug } from "../../utils/tags";
 import { withBase } from "../../utils/url";
-import { API_BASE, SITE_AUTHOR, SITE_OG_IMAGE, SITE_TITLE, SITE_URL } from "../../consts";
+import { API_BASE, SITE_AUTHOR, SITE_TITLE, SITE_URL } from "../../consts";
 
 export async function getStaticPaths() {
   const posts = sortPosts(await getPosts());
@@ -24,10 +24,10 @@ const { Content, headings } = await render(post);
 const toc = headings.filter((heading) => heading.depth === 2);
 const siteUrl = (Astro.site ?? new URL(SITE_URL)).href.replace(/\/$/, "");
 const pageUrl = new URL(Astro.url.pathname, siteUrl).href;
-// 使用本地栅格封面作为分享图；SVG 封面和远程封面（源站默认封面图域名）不被社交平台普遍支持，回退到站点默认图
-const localCover =
-  post.data.cover && /^\/.+\.(?:png|jpe?g|webp|gif)$/i.test(post.data.cover) ? post.data.cover : undefined;
-const postImage = new URL(withBase(localCover ?? SITE_OG_IMAGE), siteUrl).href;
+// 每篇文章在构建后由 scripts/og.mjs 生成专属分享图 /og/<slug>.png；
+// 生成失败时该文件不存在，社交平台会回退到站点默认图，故同时保留 description。
+const ogSlug = post.id;
+const postImage = new URL(withBase(`/og/${ogSlug}.png`), siteUrl).href;
 const authorName = post.data.author ?? SITE_AUTHOR.name;
 const postJsonLd = [
   {
@@ -91,7 +91,7 @@ const postJsonLd = [
   description={post.data.description}
   active="posts"
   type="article"
-  image={localCover ?? SITE_OG_IMAGE}
+  image={`/og/${ogSlug}.png`}
   publishedTime={post.data.pubDate}
   modifiedTime={post.data.updatedDate}
   keywords={post.data.tags}
@@ -301,6 +301,15 @@ const postJsonLd = [
     const articleUuid = pageMain?.getAttribute("data-post-uuid") ?? "";
 
     const API = pageMain?.dataset.apiBase;
+    // 所有站点 API 请求设 8 秒超时，避免后端慢/挂起时长久占用页面线程。
+    const fetchWithTimeout = (url: string, options: RequestInit = {}, ms = 8000) => {
+      const controller = typeof AbortController === "function" ? new AbortController() : null;
+      const timer = controller && typeof setTimeout === "function"
+        ? setTimeout(() => controller.abort(), ms)
+        : undefined;
+      return fetch(url, { ...options, ...(controller ? { signal: controller.signal } : {}) })
+        .finally(() => { if (timer !== undefined && typeof clearTimeout === "function") clearTimeout(timer); });
+    };
     if (articleUuid && API) {
       const viewsEl = document.querySelector<HTMLElement>("[data-article-views]");
       const key = `sunrise-viewed:${articleUuid}`;
@@ -331,7 +340,7 @@ const postJsonLd = [
         let data;
         if (!viewed) {
           try {
-            const response = await fetch(`${endpoint}/view`, { method: "POST" });
+            const response = await fetchWithTimeout(`${endpoint}/view`, { method: "POST" });
             if (response.ok) {
               const body = response.status === 204 ? {} : await response.json();
               if (body.code == null || body.code === 200 || body.code === 0) {
@@ -343,7 +352,7 @@ const postJsonLd = [
           } catch { /* A failed increment can still show the existing count. */ }
         }
         if (!data) {
-          const response = await fetch(endpoint);
+          const response = await fetchWithTimeout(endpoint);
           if (!response.ok) return;
           data = (await response.json())?.data;
         }
@@ -377,7 +386,7 @@ const postJsonLd = [
         sending = true;
         setStatus("提交中…");
         try {
-          const res = await fetch(`${feedbackApi}/feedback`, {
+          const res = await fetchWithTimeout(`${feedbackApi}/feedback`, {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ kind, post_uuid: feedbackUuid, ...(message ? { message } : {}) }),

@@ -247,6 +247,7 @@
     preview.alt = "";
     lightbox.append(closeLightboxButton, preview);
     document.body.appendChild(lightbox);
+    const lightboxFocusable = () => [closeLightboxButton];
     let lastFocus = null;
     const closeLightbox = () => {
       if (!lightbox.classList.contains("is-open")) return;
@@ -266,7 +267,24 @@
       if (event.target === lightbox || event.target === closeLightboxButton) closeLightbox();
     });
     document.addEventListener("keydown", (event) => {
-      if (event.key === "Escape") closeLightbox();
+      if (!lightbox.classList.contains("is-open")) return;
+      if (event.key === "Escape") {
+        closeLightbox();
+        return;
+      }
+      if (event.key !== "Tab") return;
+      // 焦点圈定在预览框内：目前只有关闭按钮可聚焦，Tab/Shift+Tab 都回到它。
+      const focusable = lightboxFocusable();
+      if (focusable.length === 0) return;
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+      }
     });
     for (const img of zoomableImages) {
       img.classList.add("zoomable");
@@ -314,8 +332,15 @@
   const stamp = document.querySelector("[data-build-url]");
   if (stamp) {
     const load = async () => {
+      const controller = typeof AbortController === "function" ? new AbortController() : null;
+      const timer = controller && typeof setTimeout === "function"
+        ? setTimeout(() => controller.abort(), 8000)
+        : undefined;
       try {
-        const response = await fetch(stamp.dataset.buildUrl, { cache: "no-cache" });
+        const response = await fetch(stamp.dataset.buildUrl, {
+          cache: "no-cache",
+          ...(controller ? { signal: controller.signal } : {}),
+        });
         if (!response.ok) return;
         const { date, text } = await response.json();
         stamp.dateTime = date;
@@ -323,6 +348,8 @@
         stamp.hidden = false;
       } catch {
         // Offline browsing should still work.
+      } finally {
+        if (timer !== undefined && typeof clearTimeout === "function") clearTimeout(timer);
       }
     };
     if ("IntersectionObserver" in window) {

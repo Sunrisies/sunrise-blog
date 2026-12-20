@@ -14,7 +14,7 @@ readingTime: 3
 
 ## 二、问题描述
 当你在浏览器端使用 `xml2js` 时，可能会遇到如下报错信息：
-![在这里插入图片描述](/images/posts/4ddc9dc0-5a83-4ec5-ba5c-adfb22ae543e/20230724024159.png)
+![配图：CSDN 提示“图片转存失败，请将原图下载至本地后重新上传”](/images/posts/4ddc9dc0-5a83-4ec5-ba5c-adfb22ae543e/20230724024159.png)
 这是因为 `xml2js` 在内部依赖了 `events` 模块，而这个模块是 Node.js 的内置模块，在浏览器环境中是不存在的。
 
 ## 三、问题分析

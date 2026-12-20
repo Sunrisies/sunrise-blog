@@ -110,8 +110,11 @@ const structuredData = JSON.stringify([organization, ...jsonLd]).replace(/</g, "
     </script>
   </head>
   <body>
+    <a class="skip-link" href="#main-content">跳到主要内容</a>
     <SiteHeader active={active} />
-    <slot />
+    <div id="main-content" tabindex="-1">
+      <slot />
+    </div>
     <SiteFooter />
     <BackToTop />
     <script src="../scripts/blog.js"></script>

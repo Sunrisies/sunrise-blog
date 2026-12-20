@@ -1,4 +1,12 @@
 # Blog site block only. The generated fallback pages are also the route allowlist.
+#
+# 缓存策略建议（需在服务器 Caddyfile 的 blog.sunrise1024.top 站点块中配置，本文件不直接部署）：
+#   @hashed path /_astro/*        → header Cache-Control "public, max-age=31536000, immutable"
+#   @og path /og/*                → header Cache-Control "public, max-age=604800"
+#   @images path /images/posts/*  → header Cache-Control "public, max-age=604800"
+#   @html path / /posts/* /tags/* /archives/* /timeline/* → header Cache-Control "public, max-age=0, must-revalidate"
+#   build.json 需短缓存或 no-cache，避免页脚「更新于」滞后。
+# 静态构建产物本身不设置 HTTP 头，全部由 Caddy 负责。
 map {query} {blog_query} {
     "" ""
     default "?{query}"

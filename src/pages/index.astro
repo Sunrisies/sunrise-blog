@@ -3,6 +3,7 @@ import BaseLayout from "../layouts/BaseLayout.astro";
 import PostList from "../components/PostList.astro";
 import { getPosts } from "../utils/collection";
 import { sortPosts } from "../utils/posts";
+import { getPostYear } from "../utils/date";
 import { getTagDescription, tagToSlug } from "../utils/tags";
 import { withBase } from "../utils/url";
 import { SITE_AUTHOR, SITE_DESCRIPTION, SITE_TAGLINE, SITE_TITLE, SITE_URL } from "../consts";
@@ -42,7 +43,7 @@ for (const post of allPosts) {
   }
 }
 const homeTags = [...tagCounts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 6);
-const years = new Set(allPosts.map((post) => post.data.pubDate.getUTCFullYear()));
+const years = new Set(allPosts.map((post) => getPostYear(post.data.pubDate)));
 ---
 <BaseLayout title={`${SITE_TITLE} | ${SITE_TAGLINE}`} description={SITE_DESCRIPTION} active="home" jsonLd={homeJsonLd}>
   <main class="home-page">
