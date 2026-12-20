@@ -4,13 +4,13 @@
 sunrise-blog 个人博客：Astro 静态站，推送 main 后由 GitHub Actions 构建、校验并增量发布到 Caddy 服务器（https://blog.sunrise1024.top）。
 
 ## 当前进度
-- 部署链路稳定：本地 HEAD 689ab54 与线上 version.txt 一致（含本地草稿、阅读进度、代码折叠、部署连接复用）。
-- 已完成一轮优化评估，并按用户选择修复了其中 3 项（本地已构建校验通过，**尚未 commit / push**）：
+- 部署链路稳定：本地 HEAD 79d1d9e 与线上 version.txt 一致（2026-12-20 03:13Z 发布核对通过）。
+- 已完成一轮优化评估，并按用户选择修复了其中 3 项（已随 79d1d9e 发布上线）：
   1. 日期时区：`src/utils/date.ts` 改为 Asia/Shanghai 日历日（新增 `getPostDateParts/formatIsoDate/getPostMonth`），同步改造 `archives.astro`、`timeline.astro`（热力图 dayKey）、`index.astro`、搜索索引 date；97 篇文章显示日期、归档分组、时光轴逐项核对 0 偏差。
   2. 搜索摘要清洗：`src/pages/search/index.json.ts` 的 `plainText` 去掉围栏代码块（含列表内缩进/`* ```json` 写法）、标题/列表/引用/表格/链接/强调/多余反引号等 Markdown 标记；索引 raw 404KB→257KB，gzip 146KB→96KB，残留标记 0。
      已知：`a7b2eb53-...`（上传docker镜像到腾讯云）正文只有一段 shell 代码，`x` 为空，搜索摘要自动回退 description。
   3. 图片 alt：15 篇文章 57 张占位 alt 全部替换为按 OCR + 上下文撰写的具体描述；构建后 66 张正文图占位 alt 为 0（verify.py 不再报警）。其中 `4ddc9dc0-...`（xml2js）的配图原图本身是 CSDN“图片转存失败”提示，需作者后续换图。
-- 第二轮优化（本轮 worker 完成，**尚未 commit / push**，原有未提交改动完整保留）：
+- 第二轮优化（本轮 worker 完成，已随 79d1d9e 发布上线）：
 
 ### 已完成（5 项任务）
 1. **代码高亮改为 Shiki 明暗双主题**（`astro.config.mjs` + `src/styles/global.css`）：
@@ -52,8 +52,14 @@ sunrise-blog 个人博客：Astro 静态站，推送 main 后由 GitHub Actions 
 - 内容侧两张配图问题（需作者换图）。
 - 大图预览原图过大、navigationBar 单页/RSS 偏大、HTML Cache-Control（需 Caddy）、文章 URL UUID。
 
+## 发布记录（2026-12-20）
+- 提交：`79d1d9e3036b3978b7f28282026c2f25f227adde`（Add Shiki light/dark themes, per-post OG images, sitemap lastmod and a11y fixes），34 文件 / +560 -99。
+- 推送：2026-12-20T03:10:17Z；Actions run `50574149402` success，job 03:10:42→03:12:55Z（约 133s），公网 version.txt 在轮询约 138s 时更新。
+- 发布前自检：`pnpm check` 0 errors（1 hint）、`pnpm build` 176 页/97 OG 图/174 旧链接、`pnpm verify` 350 页+3 单测、`git diff --check` 全过；无 .env/dist/node_modules/临时文件入库。未跟踪的 AGENTS.md/PROJECT_MEMORY.md/STATE.md（项目文档）与 scripts/og.mjs、scripts/sitemap-lastmod.mjs（构建脚本）一并提交。
+- 线上核对全通过：version.txt==本地 HEAD；首页/文章页 200；文章 og:image/twitter:image/JSON-LD 指向 `/og/<id>.png`，OG 图 200 `image/png` 1200×630；HTML 内联 `--shiki-light/-dark` 且 CSS 按 `[data-theme]` 选择；sitemap-index 与 sitemap-0 均 200，sitemap-0 有 173 个 lastmod；`/blog/1/` 301→`/posts/`。
+
 ## 下一步
-1. 用户确认后可 commit 并 push main（推送即触发 Actions 部署）；**当前所有改动均未提交**。
+1. 发布链路与线上均已一致，无待发布改动。
 2. 若继续优化：标签合并需 owner 拍板；Cache-Control 需 owner 同意后改线上 Caddy。
 3. 发布文章用 `pnpm new "标题" [英文短名]`。
 
